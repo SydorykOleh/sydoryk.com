@@ -352,14 +352,8 @@ import ConfiguratorLayout from "../../layouts/ConfiguratorLayout.astro";
         return "x3";
     }
 
-    // Curated preview whitelist (set to null to show all catalog items)
-    const SELECTED_PREVIEW_IDS: Set<string> | null = new Set([
-        "Ring-CrushedV2",
-        "Ring-Sanctum",
-        "Bracelet-Sanctum",
-        "Necklace-Sanctum",
-        "Necklace-Vesper"
-    ]);
+    // Curated preview whitelist (set to null to show all ready catalog items)
+    const SELECTED_PREVIEW_IDS: Set<string> | null = null;
 
     async function initCatalog() {
         try {
@@ -367,8 +361,12 @@ import ConfiguratorLayout from "../../layouts/ConfiguratorLayout.astro";
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             state.catalog = await res.json();
             
-            if (state.catalog && Array.isArray(state.catalog.products) && SELECTED_PREVIEW_IDS) {
-                state.catalog.products = state.catalog.products.filter(p => SELECTED_PREVIEW_IDS.has(p.id));
+            if (state.catalog && Array.isArray(state.catalog.products)) {
+                if (SELECTED_PREVIEW_IDS) {
+                    state.catalog.products = state.catalog.products.filter(p => SELECTED_PREVIEW_IDS.has(p.id));
+                } else {
+                    state.catalog.products = state.catalog.products.filter(p => p.status !== "todo");
+                }
             }
 
             if (!state.catalog.products || state.catalog.products.length === 0) {
