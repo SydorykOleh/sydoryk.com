@@ -7,18 +7,28 @@ interface Props {
 	title?: string | undefined;
 	description?: string | undefined;
 	keywords?: string | undefined;
+	noindex?: boolean | undefined;
+	hideNav?: boolean | undefined;
+	hideFooter?: boolean | undefined;
 }
-const { title, description,keywords } = Astro.props;
+const {
+	title,
+	description,
+	keywords,
+	noindex = false,
+	hideNav = false,
+	hideFooter = false,
+} = Astro.props;
 ---
 <html lang="en" class="theme-dark">	
 	<head>
-		<MainHead title={title} description={description}  keywords={keywords} />
+		<MainHead title={title} description={description} keywords={keywords} noindex={noindex} />
 	</head>	
 	<body class="_body">
 		<div class="">
-			<Nav transition:persist/>
+			{!hideNav && <Nav transition:persist/>}
 			<slot />
-			<Footer />
+			{!hideFooter && <Footer />}
 		</div>
 
 		<script>

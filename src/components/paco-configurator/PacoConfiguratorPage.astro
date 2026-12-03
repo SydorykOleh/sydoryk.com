@@ -1,0 +1,4451 @@
+---
+import { execSync } from 'node:child_process';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import {
+    FOIL_PRESET_LIST,
+    PMS_SWATCHES,
+    PRINT_METHODS,
+    PRINT_ZONES,
+    PRODUCT_LIST,
+    PROOF_PRESETS,
+} from './catalog';
+import { SAMPLE_SET_LIST } from './artwork-processor';
+import { isFeatureEnabled, type ConfiguratorEdition } from './features';
+
+interface Props {
+    edition?: ConfiguratorEdition;
+}
+
+const { edition = 'preview' } = Astro.props;
+const isStudio = edition === 'studio';
+
+const canSaveLoad = isFeatureEnabled('save_load_state', edition);
+const canShareLink = isFeatureEnabled('share_review_link', edition);
+const canPresets = isFeatureEnabled('presets_switcher', edition);
+const canExportPackage = isFeatureEnabled('export_submission_package', edition);
+const canExportPdf = isFeatureEnabled('export_drukproef_pdf', edition);
+const canVectorize = isFeatureEnabled('raster_vectorize', edition);
+const canLighting = isFeatureEnabled('lighting_postfx_studio', edition);
+
+let gitCommitCount = '0';
+let gitShortHash = 'dev';
+try {
+    gitCommitCount = execSync('git rev-list --count HEAD', { encoding: 'utf8' }).trim();
+    gitShortHash = execSync('git rev-parse --short HEAD', { encoding: 'utf8' }).trim();
+} catch {
+    // Fallback if git metadata is unavailable
+}
+const versionLabel = `v0.1.${gitCommitCount} · ${gitShortHash}`;
+
+const title = isStudio
+    ? 'Paco Verpakkingen — Internal Studio Configurator'
+    : 'Paco Verpakkingen — Interactive Drukproef Preview';
+const description =
+    'Interactive 3D WebGPU magnetic box configurator paired 1:1 with a live 2D Drukproef / Opstand layout sheet enforcing Paco Verpakkingen print constraints.';
+const keywords =
+    'Paco Verpakkingen, Drukproef, Opstand, Magneetdoos, WebGPU, Three.js, Foliedruk, Diepdruk, Zeefdruk, Digitale Druk';
+---
+
+<BaseLayout title={title} description={description} keywords={keywords} noindex={isStudio} hideNav={true} hideFooter={true}>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+        href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@400;500;600;700;800&display=swap"
+        rel="stylesheet"
+    />
+    <section
+        class="paco-studio"
+        id="paco-studio-root"
+        data-edition={edition}
+        data-ui-style="a"
+        data-mode="editor"
+        data-hero="3d"
+    >
+        <header class="paco-header">
+            <div class="paco-header__brand">
+                <div class="paco-brand-row">
+                    <img
+                        src="/images/paco/paco-logo.png"
+                        alt="Paco Verpakkingen"
+                        class="paco-brand-logo"
+                    />
+                    <span class="paco-brand-sep" aria-hidden="true"></span>
+                    <span
+                        class="paco-eyebrow paco-editor-eyebrow"
+                        data-i18n-nl={isStudio ? '3D Drukproef Studio' : '3D Drukproef Preview'}
+                        data-i18n-en={isStudio ? '3D Proof Studio' : '3D Proof Preview'}
+                    >
+                        {isStudio ? '3D Drukproef Studio' : '3D Drukproef Preview'}
+                    </span>
+                    <span
+                        class="paco-eyebrow paco-review-eyebrow"
+                        hidden
+                        data-i18n-nl="KLANTVOORBEELD · ALLEEN-LEZEN"
+                        data-i18n-en="CLIENT PROOF · READ-ONLY"
+                    >KLANTVOORBEELD · ALLEEN-LEZEN</span>
+                    <span class="paco-version-pill" title="Git build version">{versionLabel}</span>
+                </div>
+                <div class="review-spec-strip" id="paco-review-spec-strip" hidden></div>
+            </div>
+            <div class="paco-header__actions">
+                <div class="state-io-group">
+                    {canSaveLoad && (
+                        <>
+                            <button
+                                type="button"
+                                class="utility-btn"
+                                id="paco-save-state"
+                                data-i18n-nl="Opslaan"
+                                data-i18n-en="Save"
+                            >
+                                Opslaan
+                            </button>
+                            <label
+                                class="utility-btn"
+                                for="paco-load-state-input"
+                                title="Laad .pdf, .png, .zip of .json"
+                            >
+                                <span data-i18n-nl="Laden" data-i18n-en="Load">Laden</span>
+                                <input
+                                    type="file"
+                                    id="paco-load-state-input"
+                                    accept=".pdf,.png,.zip,.json,.paco.json,application/pdf,image/png,application/zip,application/json"
+                                    hidden
+                                />
+                            </label>
+                        </>
+                    )}
+                    <button
+                        type="button"
+                        class="utility-btn subtle"
+                        id="paco-reset-all"
+                        data-i18n-nl="Reset"
+                        data-i18n-en="Reset"
+                    >
+                        Reset
+                    </button>
+                </div>
+                {canShareLink && (
+                    <div class="state-io-group review-share-group">
+                        <button
+                            type="button"
+                            class="utility-btn accent"
+                            id="paco-copy-review-link"
+                            data-i18n-nl="Kopieer Review Link"
+                            data-i18n-en="Copy Review Link"
+                        >
+                            Kopieer Review Link
+                        </button>
+                    </div>
+                )}
+                {canPresets && (
+                    <div class="header-preset-wrap">
+                        <select
+                            id="paco-preset-select"
+                            class="review-preset-select"
+                            aria-label="Select built-in proof preset"
+                        >
+                            <option
+                                value=""
+                                data-i18n-nl="Presets (6) · Aangepast"
+                                data-i18n-en="Presets (6) · Custom"
+                            >
+                                Presets (6) · Aangepast
+                            </option>
+                            {PROOF_PRESETS.map((preset) => (
+                                <option
+                                    value={preset.id}
+                                    data-nl-label={`${preset.labelNl} · ${preset.detailNl}`}
+                                    data-en-label={`${preset.labelEn} · ${preset.detailEn}`}
+                                >
+                                    {preset.labelNl} · {preset.detailNl}
+                                </option>
+                            ))}
+                        </select>
+                    </div>
+                )}
+                <button
+                    type="button"
+                    class="mode-toggle-btn"
+                    id="paco-mode-toggle"
+                >
+                    Klantvoorbeeld
+                </button>
+                <div class="lang-switch" role="group" aria-label="Language switch">
+                    <button type="button" class="lang-btn" data-paco-lang="nl">NL</button>
+                    <button type="button" class="lang-btn active" data-paco-lang="en">EN</button>
+                </div>
+                {canExportPdf && (
+                    <button
+                        type="button"
+                        class="paco-cta-btn paco-review-download-btn"
+                        id="paco-review-download-pdf"
+                        hidden
+                    >
+                        Download Drukproef PDF
+                    </button>
+                )}
+                {canExportPackage && (
+                    <button
+                        type="button"
+                        class="paco-cta-btn"
+                        id="paco-open-submission"
+                        data-i18n-nl="Exporteer Submission Package"
+                        data-i18n-en="Export Submission Package"
+                    >
+                        Exporteer Submission Package
+                    </button>
+                )}
+            </div>
+        </header>
+
+        <div class="paco-workspace">
+            <!-- CLIENT REVIEW READ-ONLY SPEC SIDEBAR (visible only in Client Review mode) -->
+            <aside class="paco-review-sidebar" id="paco-review-spec-panel" aria-label="Proof Specifications"></aside>
+
+            <!-- CENTERED BIG 3D / 2D SWITCHER (visible in BOTH Editor & Client Review modes) -->
+            <div class="review-center-switch" role="group" aria-label="Switch between 3D and 2D view">
+                <button
+                    type="button"
+                    class="review-center-btn active"
+                    data-paco-hero="3d"
+                    data-i18n-nl="3D Weergave"
+                    data-i18n-en="3D View"
+                >3D Weergave</button>
+                <button
+                    type="button"
+                    class="review-center-btn"
+                    data-paco-hero="2d"
+                    data-i18n-nl="2D Drukproef"
+                    data-i18n-en="2D Proof"
+                >2D Drukproef</button>
+            </div>
+
+            <!-- CONFIGURATION SIDEBAR (4 Always-Visible Flat Cards) -->
+            <aside class="paco-menu" aria-label="Product and print configuration">
+                <!-- Card 1: Product & Print Zone -->
+                <div class="paco-card paco-card--flat paco-card--overflow">
+                    <div class="paco-card__head between">
+                        <h2
+                            data-i18n-nl="Product &amp; Drukzone"
+                            data-i18n-en="Product &amp; Print Zone"
+                        >Product &amp; Drukzone</h2>
+                    </div>
+                    <div class="paco-card__body">
+                        <label
+                            class="field-label"
+                            for="paco-ref-input"
+                            data-i18n-nl="Ref. nummer"
+                            data-i18n-en="Ref. number"
+                        >Ref. nummer</label>
+                        <div class="ref-autocomplete" id="paco-ref-autocomplete">
+                            <input
+                                type="text"
+                                id="paco-ref-input"
+                                class="paco-input"
+                                value={PRODUCT_LIST[0].ref}
+                                placeholder="Typ ref. nummer (9367, 8191, 9410)..."
+                                autocomplete="off"
+                                aria-label="Product reference number"
+                                aria-autocomplete="list"
+                                aria-controls="paco-ref-dropdown"
+                            />
+                            <div class="ref-dropdown" id="paco-ref-dropdown" role="listbox" hidden></div>
+                        </div>
+                        <div class="product-taxonomy-grid">
+                            <div class="prod-field">
+                                <label
+                                    class="field-label"
+                                    for="paco-prod-type"
+                                    data-i18n-nl="Producttype"
+                                    data-i18n-en="Product Type"
+                                >Producttype</label>
+                                <select id="paco-prod-type" class="paco-select" aria-label="Product Type"></select>
+                            </div>
+                            <div class="prod-field">
+                                <label
+                                    class="field-label"
+                                    for="paco-prod-subtype"
+                                    data-i18n-nl="Subtype"
+                                    data-i18n-en="Subtype"
+                                >Subtype</label>
+                                <select id="paco-prod-subtype" class="paco-select" aria-label="Subtype"></select>
+                            </div>
+                            <div class="prod-field">
+                                <label
+                                    class="field-label"
+                                    for="paco-prod-size"
+                                    data-i18n-nl="Formaat"
+                                    data-i18n-en="Size"
+                                >Formaat</label>
+                                <select id="paco-prod-size" class="paco-select" aria-label="Size"></select>
+                            </div>
+                            <div class="prod-field">
+                                <label
+                                    class="field-label"
+                                    for="paco-prod-color"
+                                    data-i18n-nl="Kleur"
+                                    data-i18n-en="Color"
+                                >Kleur</label>
+                                <select id="paco-prod-color" class="paco-select" aria-label="Color"></select>
+                            </div>
+                        </div>
+                        <div class="product-spec-line" id="paco-product-spec-line">
+                            Hard karton 1400 grs · 147g · FSC Mix 70%
+                        </div>
+
+                        <label
+                            class="field-label mt-sm"
+                            data-i18n-nl="Drukzone"
+                            data-i18n-en="Print Zone"
+                        >Drukzone</label>
+                        <div class="segmented-grid cols-2">
+                            {PRINT_ZONES.map((zone, idx) => (
+                                <button
+                                    type="button"
+                                    class={`seg-btn seg-btn--single ${idx === 0 ? 'active' : ''}`}
+                                    data-paco-zone={zone.id}
+                                >
+                                    <span class="seg-head-row">
+                                        <span
+                                            class="seg-single"
+                                            data-i18n-nl={zone.id === 'outside_lid' ? 'Buitenkant' : 'Binnenkant'}
+                                            data-i18n-en={zone.labelEn}
+                                        >
+                                            {zone.id === 'outside_lid' ? 'Buitenkant' : 'Binnenkant'}
+                                        </span>
+                                        <span
+                                            class="zone-dot"
+                                            data-paco-zone-dot={zone.id}
+                                            data-active={idx === 0 ? 'true' : 'false'}
+                                        ></span>
+                                    </span>
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Card 2: Print Method & Colour -->
+                <div class="paco-card paco-card--flat">
+                    <div class="paco-card__head between">
+                        <h2 data-i18n-nl="Druktechniek" data-i18n-en="Print Method">Druktechniek</h2>
+                    </div>
+                    <div class="paco-card__body">
+                        <div class="segmented-grid cols-2">
+                            {Object.values(PRINT_METHODS).map((method, idx) => (
+                                <button
+                                    type="button"
+                                    class={`seg-btn seg-btn--single ${idx === 0 ? 'active' : ''}`}
+                                    data-paco-method={method.id}
+                                >
+                                    <span
+                                        class="seg-single"
+                                        data-i18n-nl={method.labelNl}
+                                        data-i18n-en={method.labelEn}
+                                    >
+                                        {method.labelNl}
+                                    </span>
+                                </button>
+                            ))}
+                        </div>
+                        <p class="method-summary" id="paco-method-summary"></p>
+
+                        <!-- Foliedruk Controls -->
+                        <div class="method-panel" data-paco-method-panel="foliedruk">
+                            <label
+                                class="field-label"
+                                for="paco-foil-select"
+                                data-i18n-nl="Foliekleur"
+                                data-i18n-en="Foil Colour"
+                            >Foliekleur</label>
+                            <select id="paco-foil-select" class="paco-select">
+                                {FOIL_PRESET_LIST.map((foil) => (
+                                    <option
+                                        value={foil.id}
+                                        data-nl-label={foil.labelNl}
+                                        data-en-label={foil.labelEn}
+                                    >
+                                        {foil.labelNl}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+
+                        <!-- Diepdruk Controls -->
+                        <div class="method-panel" data-paco-method-panel="diepdruk" hidden>
+                            <div
+                                class="info-callout"
+                                data-i18n-nl="Blinde verdiepte preeg zonder inkt of folie (100% vector vereist voor metalen stempel)."
+                                data-i18n-en="Blind deboss without ink or foil (100% vector required for metal die)."
+                            >
+                                Blinde verdiepte preeg zonder inkt of folie (100% vector vereist voor metalen stempel).
+                            </div>
+                        </div>
+
+                        <!-- Zeefdruk Controls -->
+                        <div class="method-panel" data-paco-method-panel="zeefdruk" hidden>
+                            <label
+                                class="field-label"
+                                for="paco-pms-select"
+                                data-i18n-nl="PMS Kleur (min. 20 mm marge)"
+                                data-i18n-en="PMS Colour (min 20 mm margin)"
+                            >PMS Kleur (min. 20 mm marge)</label>
+                            <select id="paco-pms-select" class="paco-select">
+                                {PMS_SWATCHES.map((sw) => (
+                                    <option
+                                        value={sw.code}
+                                        data-nl-label={sw.labelNl}
+                                        data-en-label={sw.labelEn}
+                                        data-hex={sw.hex}
+                                    >
+                                        {sw.labelNl}
+                                    </option>
+                                ))}
+                            </select>
+
+                            <div class="pms-lookup-row">
+                                <input
+                                    type="search"
+                                    id="paco-pms-lookup"
+                                    class="pms-search-input"
+                                    placeholder="PMS nr. (bijv. 286) of #HEX"
+                                    autocomplete="off"
+                                    aria-label="Search PMS code or #HEX"
+                                />
+                                <input
+                                    type="color"
+                                    id="paco-custom-pms-hex"
+                                    value="#FFFFFF"
+                                    aria-label="Pick colour to match nearest PMS"
+                                />
+                            </div>
+                            <div class="pms-search-results" id="paco-pms-search-results" hidden></div>
+
+                            <div class="nearest-pms-bar" id="paco-nearest-pms-bar">
+                                <span class="nearest-pms-chip" id="paco-nearest-pms-chip"></span>
+                                <span class="nearest-pms-text" id="paco-nearest-pms-label">
+                                    Dichtstbijzijnde: PMS White
+                                </span>
+                                <button
+                                    type="button"
+                                    class="nearest-pms-apply-btn"
+                                    id="paco-apply-nearest-pms"
+                                    data-i18n-nl="Kies PMS"
+                                    data-i18n-en="Apply"
+                                >
+                                    Kies PMS
+                                </button>
+                            </div>
+
+                            <label class="checkbox-row mt-sm">
+                                <input type="checkbox" id="paco-zeefdruk-keep-orig" />
+                                <span
+                                    data-i18n-nl="Full colour (gebruik ontwerpkleuren)"
+                                    data-i18n-en="Full colour (use design colours)"
+                                >Full colour (gebruik ontwerpkleuren)</span>
+                            </label>
+                        </div>
+
+                        <!-- Digitale Druk Controls -->
+                        <div class="method-panel" data-paco-method-panel="digitale_druk" hidden>
+                            <div
+                                class="info-callout"
+                                data-i18n-nl="Mimaki UJF-3042 · LH-100 UV: Full-colour bedrukking met ontwerpkleuren (min. 10 mm randmarge, geen afloop)."
+                                data-i18n-en="Mimaki UJF-3042 · LH-100 UV: Full-colour printing using design colours directly (min 10 mm edge margin, no bleed)."
+                            >
+                                Mimaki UJF-3042 · LH-100 UV: Full-colour bedrukking met ontwerpkleuren (min. 10 mm randmarge, geen afloop).
+                            </div>
+                        </div>
+
+                        <!-- Live Die Area Meter (Foliedruk & Diepdruk) -->
+                        <div class="die-meter" id="paco-die-meter">
+                            <div class="die-meter__bar">
+                                <div class="die-meter__fill" id="paco-die-meter-fill"></div>
+                            </div>
+                            <span class="die-meter__label" id="paco-die-meter-label"></span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Card 3: Logo / Artwork -->
+                <div class="paco-card paco-card--flat">
+                    <div class="paco-card__head between">
+                        <h2>Logo / Artwork</h2>
+                        <span class="active-zone-pill" id="paco-active-zone-pill">Buitenkant</span>
+                    </div>
+                    <div class="paco-card__body">
+                        <div class="upload-row">
+                            <label class="upload-btn" for="paco-artwork-upload" id="paco-upload-label">
+                                <span
+                                    data-i18n-nl="Upload .svg / .pdf / .ai"
+                                    data-i18n-en="Upload .svg / .pdf / .ai"
+                                >Upload .svg / .pdf / .ai</span>
+                                <input
+                                    type="file"
+                                    id="paco-artwork-upload"
+                                    accept={
+                                        canVectorize
+                                            ? '.svg,.pdf,.ai,.eps,.png,.jpg,.jpeg,.webp,image/svg+xml,application/pdf,image/png,image/jpeg,image/webp'
+                                            : '.svg,.pdf,.ai,image/svg+xml,application/pdf'
+                                    }
+                                    hidden
+                                />
+                            </label>
+                        </div>
+
+                        <div class="sample-btn-row">
+                            {SAMPLE_SET_LIST.map((sample) => (
+                                <button
+                                    type="button"
+                                    class="sample-mini-btn"
+                                    data-paco-sample={sample.id}
+                                    title={sample.tagline}
+                                >
+                                    {sample.id === 'de-vos-koffie' ? 'De Vos' : sample.label}
+                                </button>
+                            ))}
+                        </div>
+
+                        <div class="artwork-meta-pill" id="paco-artwork-meta" data-kind="vector">
+                            Atelier-Nord-Outside.svg
+                        </div>
+
+                        <div class="artwork-actions-row">
+                            {canVectorize && (
+                                <button
+                                    type="button"
+                                    class="small-btn accent"
+                                    id="paco-edit-trace-btn"
+                                    hidden
+                                    data-i18n-nl="Bewerk Trace"
+                                    data-i18n-en="Edit Trace"
+                                >
+                                    Bewerk Trace
+                                </button>
+                            )}
+                            <button
+                                type="button"
+                                class="small-btn danger"
+                                id="paco-remove-design"
+                                data-i18n-nl="Verwijder"
+                                data-i18n-en="Remove"
+                            >
+                                Verwijder
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Card 4: Print Check -->
+                <div class="paco-card paco-card--flat paco-card--preflight" id="paco-preflight-card">
+                    <div class="paco-card__head between paco-preflight-head" id="paco-preflight-head">
+                        <h2 data-i18n-nl="Drukcontrole" data-i18n-en="Print Check">
+                            Drukcontrole
+                        </h2>
+                        <span class="pf-badge" id="paco-preflight-badge" data-status="ok">✓ OK</span>
+                    </div>
+                    <div class="paco-card__body paco-preflight-body" id="paco-preflight-body" hidden>
+                        <ul class="pf-list" id="paco-preflight-list" hidden></ul>
+                    </div>
+                </div>
+            </aside>
+
+            <!-- CENTER PANEL: 3D WEBGPU VIEWPORT (Bright Light Cyclorama) -->
+            <section class="paco-viewport-panel" aria-label="Interactive 3D Product Viewport">
+                <div class="viewport-frame">
+                    <div class="viewport-top-bar">
+                        <div class="lid-controls-group">
+                            <div class="lid-slider-wrap">
+                                <button
+                                    type="button"
+                                    class="lid-play-btn"
+                                    id="paco-lid-autoplay"
+                                    aria-pressed="false"
+                                    aria-label="Play lid animation"
+                                    title="Auto-play (60 FPS slow-mo ping-pong)"
+                                >▶</button>
+                                <label
+                                    for="paco-lid-slider"
+                                    data-i18n-nl="Deksel"
+                                    data-i18n-en="Lid"
+                                >Deksel</label>
+                                <input
+                                    type="range"
+                                    id="paco-lid-slider"
+                                    min="0"
+                                    max="100"
+                                    step="0.25"
+                                    value="0"
+                                />
+                                <span class="lid-pct" id="paco-lid-pct">0%</span>
+                            </div>
+                            <div class="lid-presets" role="group" aria-label="Lid animation presets">
+                                <button
+                                    type="button"
+                                    class="lid-preset-btn active"
+                                    data-paco-lid-preset="0"
+                                    data-i18n-nl="Gesloten"
+                                    data-i18n-en="Closed"
+                                >Gesloten</button>
+                                <button
+                                    type="button"
+                                    class="lid-preset-btn"
+                                    data-paco-lid-preset="0.37"
+                                    data-i18n-nl="Deksel Open"
+                                    data-i18n-en="Open Lid"
+                                >Deksel Open</button>
+                                <button
+                                    type="button"
+                                    class="lid-preset-btn"
+                                    data-paco-lid-preset="1"
+                                    data-i18n-nl="Plat"
+                                    data-i18n-en="Flat"
+                                >Plat</button>
+                            </div>
+                        </div>
+                        <div class="vp-top-actions">
+                            {canLighting && (
+                                <button
+                                    type="button"
+                                    class="vp-btn"
+                                    id="paco-lighting-toggle"
+                                    aria-expanded="false"
+                                    aria-controls="paco-lighting-popover"
+                                    data-i18n-nl="Belichting"
+                                    data-i18n-en="Lighting"
+                                >
+                                    Belichting
+                                </button>
+                            )}
+                            <button type="button" class="vp-btn" id="paco-reset-camera">
+                                Reset Camera
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Collapsible Studio Lighting Debug Popover (closed by default) -->
+                    {canLighting && (
+                    <div class="lighting-popover" id="paco-lighting-popover" hidden>
+                        <div class="lighting-popover__head">
+                            <span
+                                class="lighting-popover__title"
+                                data-i18n-nl="Studio Belichting"
+                                data-i18n-en="Studio Lighting"
+                            >Studio Belichting</span>
+                            <div class="lighting-popover__head-actions">
+                                <button
+                                    type="button"
+                                    class="lighting-mini-btn"
+                                    id="paco-light-reset"
+                                    data-i18n-nl="Reset"
+                                    data-i18n-en="Reset"
+                                >Reset</button>
+                                <button
+                                    type="button"
+                                    class="lighting-mini-btn close"
+                                    id="paco-lighting-close"
+                                    aria-label="Close lighting panel"
+                                >✕</button>
+                            </div>
+                        </div>
+                        <div class="lighting-preset-grid" role="group" aria-label="Studio lighting presets">
+                            <button type="button" class="lighting-preset-btn active" data-paco-light-preset="ecommerce">E-Commerce Studio</button>
+                            <button type="button" class="lighting-preset-btn" data-paco-light-preset="editorial">Warm Editorial</button>
+                            <button type="button" class="lighting-preset-btn" data-paco-light-preset="foil">Folie Showcase</button>
+                            <button type="button" class="lighting-preset-btn" data-paco-light-preset="daylight">Zacht Daglicht</button>
+                        </div>
+                        <div class="lighting-sliders">
+                            <label class="lighting-slider-row">
+                                <span class="ls-meta">
+                                    <span data-i18n-nl="Hoek Key Light" data-i18n-en="Key Light Angle">Hoek Key Light</span>
+                                    <strong id="paco-light-angle-val">318°</strong>
+                                </span>
+                                <input type="range" id="paco-light-angle" min="0" max="360" step="1" value="318" />
+                            </label>
+                            <label class="lighting-slider-row">
+                                <span class="ls-meta">
+                                    <span data-i18n-nl="Key Intensiteit" data-i18n-en="Key Intensity">Key Intensiteit</span>
+                                    <strong id="paco-light-key-val">1.42</strong>
+                                </span>
+                                <input type="range" id="paco-light-key" min="0.2" max="3.5" step="0.02" value="1.42" />
+                            </label>
+                            <label class="lighting-slider-row">
+                                <span class="ls-meta">
+                                    <span data-i18n-nl="Fill / Ambient" data-i18n-en="Fill / Ambient">Fill / Ambient</span>
+                                    <strong id="paco-light-fill-val">0.34</strong>
+                                </span>
+                                <input type="range" id="paco-light-fill" min="0.05" max="1.5" step="0.02" value="0.34" />
+                            </label>
+                            <label class="lighting-slider-row">
+                                <span class="ls-meta">
+                                    <span>Environment / IBL</span>
+                                    <strong id="paco-light-env-val">0.42</strong>
+                                </span>
+                                <input type="range" id="paco-light-env" min="0" max="1.5" step="0.02" value="0.42" />
+                            </label>
+                            <label class="lighting-slider-row">
+                                <span class="ls-meta">
+                                    <span>Rim Light</span>
+                                    <strong id="paco-light-rim-val">0.48</strong>
+                                </span>
+                                <input type="range" id="paco-light-rim" min="0" max="1.5" step="0.02" value="0.48" />
+                            </label>
+                            <label class="lighting-slider-row">
+                                <span class="ls-meta">
+                                    <span data-i18n-nl="Belichting (Exposure)" data-i18n-en="Exposure">Belichting (Exposure)</span>
+                                    <strong id="paco-light-exposure-val">0.94</strong>
+                                </span>
+                                <input type="range" id="paco-light-exposure" min="0.6" max="1.5" step="0.01" value="0.94" />
+                            </label>
+                            <label class="lighting-slider-row">
+                                <span class="ls-meta">
+                                    <span data-i18n-nl="Schaduwzachtheid" data-i18n-en="Shadow Softness">Schaduwzachtheid</span>
+                                    <strong id="paco-light-shadow-soft-val">2.8</strong>
+                                </span>
+                                <input type="range" id="paco-light-shadow-soft" min="0.5" max="6.0" step="0.1" value="2.8" />
+                            </label>
+                            <label class="lighting-slider-row">
+                                <span class="ls-meta">
+                                    <span data-i18n-nl="Schaduwdiepte" data-i18n-en="Shadow Opacity">Schaduwdiepte</span>
+                                    <strong id="paco-light-shadow-opacity-val">0.28</strong>
+                                </span>
+                                <input type="range" id="paco-light-shadow-opacity" min="0.05" max="0.65" step="0.01" value="0.28" />
+                            </label>
+                            <label class="lighting-slider-row">
+                                <span class="ls-meta">
+                                    <span data-i18n-nl="AO Sterkte" data-i18n-en="AO Strength">AO Sterkte</span>
+                                    <strong id="paco-light-ao-val">100%</strong>
+                                </span>
+                                <input type="range" id="paco-light-ao" min="0" max="1.5" step="0.05" value="1" />
+                            </label>
+                            <div class="lighting-backdrop-row">
+                                <span class="ls-meta">
+                                    <span data-i18n-nl="Achtergrond / Backdrop" data-i18n-en="Backdrop / Floor">Achtergrond / Backdrop</span>
+                                    <strong id="paco-light-bg-val">#D4D6D9</strong>
+                                </span>
+                                <div class="backdrop-swatch-bar">
+                                    <input
+                                        type="color"
+                                        id="paco-light-bg-color"
+                                        value="#d4d6d9"
+                                        aria-label="Custom studio backdrop color"
+                                    />
+                                    <button type="button" class="bg-swatch-btn" data-paco-bg-swatch="#e4e5e7" title="Light Gray (#e4e5e7)" style="background:#e4e5e7;"></button>
+                                    <button type="button" class="bg-swatch-btn active" data-paco-bg-swatch="#d4d6d9" title="Neutral Gray (#d4d6d9)" style="background:#d4d6d9;"></button>
+                                    <button type="button" class="bg-swatch-btn" data-paco-bg-swatch="#a6aab0" title="Mid Gray (#a6aab0)" style="background:#a6aab0;"></button>
+                                    <button type="button" class="bg-swatch-btn" data-paco-bg-swatch="#2b2d31" title="Dark Studio (#2b2d31)" style="background:#2b2d31;"></button>
+                                </div>
+                            </div>
+
+                            <div class="lighting-fx-section">
+                                <div class="lighting-fx-head">
+                                    <span>Post-Processing / FX</span>
+                                    <span class="fx-mode-pill" id="paco-fx-mode-badge">WebGPU</span>
+                                </div>
+                                <div class="fx-toggle-grid">
+                                    <label class="fx-check-row">
+                                        <input type="checkbox" id="paco-fx-gtao" checked />
+                                        <span>WebGPU GTAO</span>
+                                    </label>
+                                    <label class="fx-check-row">
+                                        <input type="checkbox" id="paco-fx-smaa" checked />
+                                        <span>SMAA</span>
+                                    </label>
+                                    <label class="fx-check-row">
+                                        <input type="checkbox" id="paco-fx-bloom" checked />
+                                        <span>Foil Bloom</span>
+                                    </label>
+                                    <label class="fx-check-row">
+                                        <input type="checkbox" id="paco-fx-grain" />
+                                        <span>Film Grain</span>
+                                    </label>
+                                    <label class="fx-check-row">
+                                        <input type="checkbox" id="paco-fx-ca" />
+                                        <span data-i18n-nl="Chrom. Aberratie" data-i18n-en="Chromatic Aberration">Chrom. Aberratie</span>
+                                    </label>
+                                </div>
+                                <label class="lighting-slider-row">
+                                    <span class="ls-meta">
+                                        <span>Foil Bloom</span>
+                                        <strong id="paco-fx-bloom-val">0.12</strong>
+                                    </span>
+                                    <input type="range" id="paco-fx-bloom-strength" min="0" max="0.5" step="0.01" value="0.12" />
+                                </label>
+                                <label class="lighting-slider-row">
+                                    <span class="ls-meta">
+                                        <span>Bloom Threshold</span>
+                                        <strong id="paco-fx-bloom-thresh-val">0.92</strong>
+                                    </span>
+                                    <input type="range" id="paco-fx-bloom-threshold" min="0.5" max="1.2" step="0.01" value="0.92" />
+                                </label>
+                                <label class="lighting-slider-row">
+                                    <span class="ls-meta">
+                                        <span>Film Grain</span>
+                                        <strong id="paco-fx-grain-val">0.00</strong>
+                                    </span>
+                                    <input type="range" id="paco-fx-grain-strength" min="0" max="0.5" step="0.01" value="0" />
+                                </label>
+                                <label class="lighting-slider-row">
+                                    <span class="ls-meta">
+                                        <span>Chromatic Aberration</span>
+                                        <strong id="paco-fx-ca-val">0.00</strong>
+                                    </span>
+                                    <input type="range" id="paco-fx-ca-strength" min="0" max="1" step="0.02" value="0" />
+                                </label>
+                                <label class="lighting-slider-row">
+                                    <span class="ls-meta">
+                                        <span data-i18n-nl="Randafwerking / Edge Rounding" data-i18n-en="Edge Rounding">Randafwerking / Edge Rounding</span>
+                                        <strong id="paco-light-edge-bevel-val">0.45</strong>
+                                    </span>
+                                    <input type="range" id="paco-light-edge-bevel" min="0" max="1" step="0.01" value="0.45" />
+                                </label>
+                                <label class="lighting-slider-row">
+                                    <span class="ls-meta">
+                                        <span data-i18n-nl="Straal / Bevel Radius (mm)" data-i18n-en="Bevel Radius (mm)">Straal / Bevel Radius (mm)</span>
+                                        <strong id="paco-light-bevel-radius-val">0.8 mm</strong>
+                                    </span>
+                                    <input type="range" id="paco-light-bevel-radius" min="0" max="3" step="0.05" value="0.8" />
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                    )}
+
+                    <!-- Model Loading Progress Bar Overlay -->
+                    <div class="vp-loader-overlay" id="paco-3d-loader" hidden>
+                        <div class="vp-loader-box">
+                            <div class="vp-loader-head">
+                                <span class="vp-loader-title" id="paco-3d-loader-title">3D-model laden...</span>
+                                <span class="vp-loader-pct" id="paco-3d-loader-pct">0%</span>
+                            </div>
+                            <div class="vp-loader-track">
+                                <div class="vp-loader-fill" id="paco-3d-loader-fill"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="paco-3d-container" class="three-stage"></div>
+
+                    <div class="pip-card-overlay" id="paco-pip-3d-overlay" hidden>
+                        <span class="pip-badge">3D</span>
+                        <button
+                            type="button"
+                            class="pip-swap-btn"
+                            id="paco-pip-to-3d"
+                            data-i18n-nl="Wissel naar 3D ⤢"
+                            data-i18n-en="Switch to 3D ⤢"
+                        >
+                            Wissel naar 3D ⤢
+                        </button>
+                    </div>
+
+                    <div class="viewport-bottom-bar">
+                        <span
+                            class="orbit-hint"
+                            data-i18n-nl="Links slepen: Draaien · Rechts slepen: Verschuiven · Scroll: Zoom · Play / Schuif: Vouwen"
+                            data-i18n-en="Left-drag: Orbit · Right-drag: Pan · Scroll: Zoom · Play / Slider: Fold"
+                        >Links slepen: Draaien · Rechts slepen: Verschuiven · Scroll: Zoom · Play / Schuif: Vouwen</span>
+                        <div class="viewport-badges">
+                            {isStudio && (
+                                <>
+                                    <span
+                                        class="status-pill backend-pill"
+                                        id="paco-backend-badge"
+                                        data-backend="initializing"
+                                    >
+                                        Initializing...
+                                    </span>
+                                    <span
+                                        class="status-pill rig-pill"
+                                        id="paco-rig-badge"
+                                        data-mode="placeholder"
+                                    >
+                                        Loading rig...
+                                    </span>
+                                </>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- RIGHT PANEL: CLEAN 2D CANVAS WITH FLOATING INTERNAL CONTROLS -->
+            <section class="paco-proof-panel" aria-label="Interactive 2D Layout Canvas">
+                <div class="proof-canvas-wrap">
+                    <canvas id="paco-2d-canvas"></canvas>
+
+                    <div class="pip-card-overlay" id="paco-pip-2d-overlay" hidden>
+                        <span class="pip-badge">2D</span>
+                        <button
+                            type="button"
+                            class="pip-swap-btn"
+                            id="paco-pip-to-2d"
+                            data-i18n-nl="Wissel naar 2D ⤢"
+                            data-i18n-en="Switch to 2D ⤢"
+                        >
+                            Wissel naar 2D ⤢
+                        </button>
+                    </div>
+
+                    <!-- Floating Top Overlay INSIDE 2D Frame -->
+                    <div class="proof-top-overlay">
+                        <div class="proof-top-bar">
+                            <div class="proof-top-left">
+                                <div class="zone-switcher-bar" role="group" aria-label="Print zone switcher">
+                                    <button type="button" class="zone-pill-btn active" data-paco-zone="outside_lid">
+                                        <span class="zone-dot" data-paco-zone-dot="outside_lid" data-active="true"></span>
+                                        <span data-i18n-nl="Buitenkant deksel" data-i18n-en="Outside Lid">Buitenkant deksel</span>
+                                    </button>
+                                    <button type="button" class="zone-pill-btn" data-paco-zone="inside_lid">
+                                        <span class="zone-dot" data-paco-zone-dot="inside_lid" data-active="false"></span>
+                                        <span data-i18n-nl="Binnenkant deksel" data-i18n-en="Inside Lid">Binnenkant deksel</span>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="dims-toggle-group" style="display:flex;gap:0.4rem;align-items:center;">
+                                <label class="dims-toggle-pill" for="paco-toggle-margins">
+                                    <input type="checkbox" id="paco-toggle-margins" checked />
+                                    <span
+                                        data-i18n-nl="Marges (mm)"
+                                        data-i18n-en="Margins (mm)"
+                                    >Marges (mm)</span>
+                                </label>
+                                <label class="dims-toggle-pill" for="paco-toggle-size">
+                                    <input type="checkbox" id="paco-toggle-size" checked />
+                                    <span
+                                        data-i18n-nl="Formaat (W×H)"
+                                        data-i18n-en="Size (W×H)"
+                                    >Formaat (W×H)</span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- Active Design Controls (compact top-left panel, matching 3D left stack) -->
+                        <div class="proof-selection-bar" id="paco-selection-toolbar">
+                            <div class="proof-scale-block">
+                                <div class="proof-scale-head">
+                                    <label
+                                        for="paco-art-width-slider"
+                                        data-i18n-nl="Breedte / Schaal"
+                                        data-i18n-en="Width / Scale"
+                                    >Breedte / Schaal</label>
+                                    <span class="mono-readout" id="paco-art-width-val">110.0 × 58.7 mm</span>
+                                </div>
+                                <input
+                                    type="range"
+                                    id="paco-art-width-slider"
+                                    min="15"
+                                    max="170"
+                                    step="0.5"
+                                    value="110"
+                                />
+                            </div>
+                            <div class="proof-numeric-grid">
+                                <label class="numeric-field">
+                                    <span>X (mm)</span>
+                                    <input type="number" step="0.5" id="paco-input-x" value="0" />
+                                </label>
+                                <label class="numeric-field">
+                                    <span>Y (mm)</span>
+                                    <input type="number" step="0.5" id="paco-input-y" value="0" />
+                                </label>
+                                <label class="numeric-field">
+                                    <span>W (mm)</span>
+                                    <input type="number" step="0.5" min="15" id="paco-input-w" value="110" />
+                                </label>
+                            </div>
+                            <div class="proof-rot-row">
+                                <label class="numeric-field numeric-field--inline">
+                                    <span>Rot (°)</span>
+                                    <input type="number" step="1" min="-180" max="180" id="paco-input-rot" value="0" />
+                                </label>
+                                <div class="rot-quick-group" role="group" aria-label="Quick rotation">
+                                    <button type="button" class="rot-quick-btn" data-paco-rot-quick="-90">−90°</button>
+                                    <button type="button" class="rot-quick-btn active" data-paco-rot-quick="0">0°</button>
+                                    <button type="button" class="rot-quick-btn" data-paco-rot-quick="90">+90°</button>
+                                </div>
+                            </div>
+                            <div class="proof-toolbar__buttons">
+                                <button
+                                    type="button"
+                                    class="small-btn"
+                                    id="paco-center-art"
+                                    data-i18n-nl="Centreer"
+                                    data-i18n-en="Center"
+                                >Centreer</button>
+                                <button
+                                    type="button"
+                                    class="small-btn accent"
+                                    id="paco-fit-safe"
+                                    data-i18n-nl="Max. Veilig"
+                                    data-i18n-en="Fit Max Safe"
+                                >Max. Veilig</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Floating Bottom Bar INSIDE 2D Frame -->
+                    <div class="proof-bottom-bar">
+                        <div class="proof-bottom-left">
+                            <span class="proof-hint-pill" id="paco-selection-hint-text">
+                                Klik op het ontwerp om te schalen · Scroll om te zoomen
+                            </span>
+                        </div>
+                        <div class="proof-zoom-group" role="group" aria-label="2D zoom controls">
+                            <button
+                                type="button"
+                                class="zoom-btn"
+                                id="paco-2d-zoom-out"
+                                title="Zoom out"
+                                aria-label="Zoom out"
+                            >
+                                −
+                            </button>
+                            <button
+                                type="button"
+                                class="zoom-btn reset"
+                                id="paco-2d-zoom-reset"
+                                title="Reset 2D zoom &amp; pan"
+                            >
+                                100%
+                            </button>
+                            <button
+                                type="button"
+                                class="zoom-btn"
+                                id="paco-2d-zoom-in"
+                                title="Zoom in"
+                                aria-label="Zoom in"
+                            >
+                                +
+                            </button>
+                            <button
+                                type="button"
+                                class="zoom-btn reset"
+                                id="paco-2d-view-reset"
+                                title="Reset 2D camera &amp; zoom"
+                                data-i18n-nl="Reset"
+                                data-i18n-en="Reset"
+                            >
+                                Reset
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <!-- CLIENT-FACING EXPORT & PROOF PACKAGE MODAL -->
+        {canExportPackage && (
+        <div class="paco-modal-backdrop" id="paco-modal-backdrop" hidden>
+            <div class="paco-modal paco-export-modal" role="dialog" aria-modal="true" aria-labelledby="paco-modal-title">
+                <div class="paco-modal__head">
+                    <div>
+                        <span class="paco-eyebrow">DIGITALE DRUKPROEF &amp; EXPORT</span>
+                        <h2
+                            id="paco-modal-title"
+                            data-i18n-nl="Paco Verpakkingen — Export Package"
+                            data-i18n-en="Paco Verpakkingen — Export Package"
+                        >
+                            Paco Verpakkingen — Export Package
+                        </h2>
+                    </div>
+                    <button type="button" class="modal-close" id="paco-close-modal" aria-label="Close">
+                        ✕
+                    </button>
+                </div>
+
+                <div class="paco-modal__body">
+                    <div class="submission-summary-grid" id="paco-submission-summary"></div>
+
+                    <div class="export-controls-bar">
+                        <div class="export-ctrl-group">
+                            <span
+                                class="export-ctrl-label"
+                                data-i18n-nl="Proof Stijl"
+                                data-i18n-en="Proof Layout Style"
+                            >Proof Stijl</span>
+                            <div class="proof-style-picker" role="group" aria-label="Proof layout style">
+                                <button type="button" class="style-pill-btn active" data-paco-proof-style="classic">
+                                    Paco Classic
+                                </button>
+                                <button type="button" class="style-pill-btn" data-paco-proof-style="modern">
+                                    Clean Studio
+                                </button>
+                                <button type="button" class="style-pill-btn" data-paco-proof-style="editorial">
+                                    Minimal Luxury
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="export-ctrl-group">
+                            <span
+                                class="export-ctrl-label"
+                                data-i18n-nl="Proefversie"
+                                data-i18n-en="Proof Version"
+                            >Proefversie</span>
+                            <div class="version-stepper">
+                                <button type="button" class="ver-step-btn" id="paco-ver-dec" aria-label="Decrease version">−</button>
+                                <span class="ver-prefix">v</span>
+                                <input
+                                    type="number"
+                                    id="paco-proof-version"
+                                    min="1"
+                                    max="99"
+                                    step="1"
+                                    value="1"
+                                />
+                                <button type="button" class="ver-step-btn" id="paco-ver-inc" aria-label="Increase version">+</button>
+                                <button
+                                    type="button"
+                                    class="ver-bump-pill"
+                                    id="paco-ver-bump-hint"
+                                    hidden
+                                    title="Loaded older proof — click to increment version"
+                                >
+                                    +1 Nieuwe versie
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="export-preview-split">
+                        <div class="export-pdf-col">
+                            <div class="pdf-preview-header">
+                                <div class="pdf-tabs" role="tablist" aria-label="Deliverable PDF previews">
+                                    <button type="button" class="pdf-tab-btn active" data-paco-pdf-tab="drukproef" role="tab">
+                                        Drukproef PDF
+                                    </button>
+                                    <button type="button" class="pdf-tab-btn" data-paco-pdf-tab="opstand" role="tab">
+                                        Opstand PDF
+                                    </button>
+                                    <button type="button" class="pdf-tab-btn" data-paco-pdf-tab="stempel" role="tab" hidden>
+                                        Stempel PDF
+                                    </button>
+                                </div>
+                                <span class="mono-readout pdf-filename-pill" id="paco-active-pdf-name">
+                                    DRUKPROEF-9367-v01.pdf
+                                </span>
+                            </div>
+                            <div class="pdf-frame-shell">
+                                <iframe
+                                    id="paco-pdf-preview-frame"
+                                    title="Live Vector PDF Proof Preview"
+                                ></iframe>
+                                <div class="pdf-loading-badge" id="paco-pdf-loading" hidden>
+                                    PDF genereren...
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="export-side-col">
+                            <div class="submission-3d-grid vertical">
+                                <div class="submission-3d-card">
+                                    <div class="card-head-mini">
+                                        <h3 data-i18n-nl="3D Buitenkant (PNG)" data-i18n-en="3D Outside View (PNG)">
+                                            3D Buitenkant (PNG)
+                                        </h3>
+                                        <button type="button" class="mini-dl-btn" id="paco-download-3d-outside">PNG</button>
+                                    </div>
+                                    <img id="paco-submission-3d-outside" alt="3D Outside Lid View" />
+                                </div>
+                                <div class="submission-3d-card">
+                                    <div class="card-head-mini">
+                                        <h3 data-i18n-nl="3D Binnenkant (PNG)" data-i18n-en="3D Inside View (PNG)">
+                                            3D Binnenkant (PNG)
+                                        </h3>
+                                        <button type="button" class="mini-dl-btn" id="paco-download-3d-inside">PNG</button>
+                                    </div>
+                                    <img id="paco-submission-3d-inside" alt="3D Inside Lid View" />
+                                </div>
+                            </div>
+
+                            <div class="export-zip-manifest">
+                                <h3 data-i18n-nl="Inhoud ZIP Pakket" data-i18n-en="ZIP Package Contents">
+                                    Inhoud ZIP Pakket
+                                </h3>
+                                <ul id="paco-zip-contents-list"></ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="paco-modal__foot">
+                    <div class="modal-foot-left">
+                        <button
+                            type="button"
+                            class="small-btn"
+                            id="paco-modal-client-preview"
+                            data-i18n-nl="Klantvoorbeeld"
+                            data-i18n-en="Client Preview"
+                        >
+                            Klantvoorbeeld
+                        </button>
+                        <button
+                            type="button"
+                            class="small-btn accent"
+                            id="paco-modal-copy-review-link"
+                            data-i18n-nl="Kopieer Review Link"
+                            data-i18n-en="Copy Review Link"
+                        >
+                            Kopieer Review Link
+                        </button>
+                    </div>
+                    <div class="modal-foot-right">
+                        <button type="button" class="small-btn" id="paco-download-active-pdf">
+                            Download Drukproef PDF
+                        </button>
+                        <button type="button" class="paco-cta-btn" id="paco-download-zip">
+                            Download ZIP Package
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        )}
+
+        <!-- INTERACTIVE RASTER-TO-VECTOR STUDIO MODAL -->
+        {canVectorize && (
+        <div class="paco-modal-backdrop" id="paco-vectorize-modal" hidden>
+            <div class="paco-modal paco-vec-modal" role="dialog" aria-modal="true" aria-labelledby="paco-vec-title">
+                <div class="paco-modal__head">
+                    <div>
+                        <span class="paco-eyebrow">VECTORIZE STUDIO</span>
+                        <h2
+                            id="paco-vec-title"
+                            data-i18n-nl="Raster naar Vector Omzetten"
+                            data-i18n-en="Raster-to-Vector Studio"
+                        >
+                            Raster naar Vector Omzetten
+                        </h2>
+                    </div>
+                    <button type="button" class="modal-close" id="paco-vec-close" aria-label="Close">
+                        ✕
+                    </button>
+                </div>
+
+                <div class="paco-modal__body">
+                    <div class="vec-controls-bar">
+                        <label class="vec-ctrl">
+                            <span class="vec-ctrl__meta">
+                                <span data-i18n-nl="Drempelwaarde (Threshold)" data-i18n-en="Threshold">Drempelwaarde (Threshold)</span>
+                                <strong id="paco-vec-threshold-val">145</strong>
+                            </span>
+                            <input type="range" id="paco-vec-threshold" min="20" max="235" step="1" value="145" />
+                        </label>
+                        <label class="vec-ctrl">
+                            <span class="vec-ctrl__meta">
+                                <span data-i18n-nl="Ontruisen (Despeckle)" data-i18n-en="Despeckle">Ontruisen (Despeckle)</span>
+                                <strong id="paco-vec-despeckle-val">2 px</strong>
+                            </span>
+                            <input type="range" id="paco-vec-despeckle" min="0" max="12" step="1" value="2" />
+                        </label>
+                        <label class="vec-ctrl">
+                            <span class="vec-ctrl__meta">
+                                <span data-i18n-nl="Vloeiend (Smoothing)" data-i18n-en="Smoothing">Vloeiend (Smoothing)</span>
+                                <strong id="paco-vec-smoothing-val">1</strong>
+                            </span>
+                            <input type="range" id="paco-vec-smoothing" min="0" max="3" step="1" value="1" />
+                        </label>
+                        <label class="checkbox-row vec-invert-check">
+                            <input type="checkbox" id="paco-vec-invert" />
+                            <span data-i18n-nl="Inverteren" data-i18n-en="Invert">Inverteren</span>
+                        </label>
+                    </div>
+
+                    <div class="vec-preview-grid">
+                        <div class="vec-pane">
+                            <div class="vec-pane__head">
+                                <span data-i18n-nl="Origineel Raster" data-i18n-en="Original Raster">Origineel Raster</span>
+                                <span class="mono-readout" id="paco-vec-orig-meta">—</span>
+                            </div>
+                            <div class="vec-stage checkerboard">
+                                <img id="paco-vec-orig-img" alt="Original raster artwork preview" />
+                            </div>
+                        </div>
+                        <div class="vec-pane">
+                            <div class="vec-pane__head">
+                                <span data-i18n-nl="Getraceerde Vector (SVG)" data-i18n-en="Traced Vector (SVG)">Getraceerde Vector (SVG)</span>
+                                <span class="mono-readout" id="paco-vec-trace-meta">—</span>
+                            </div>
+                            <div class="vec-stage checkerboard" id="paco-vec-svg-preview"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="paco-modal__foot">
+                    <button
+                        type="button"
+                        class="small-btn"
+                        id="paco-vec-reset"
+                        data-i18n-nl="Standaardwaarden"
+                        data-i18n-en="Reset Defaults"
+                    >
+                        Standaardwaarden
+                    </button>
+                    <button
+                        type="button"
+                        class="small-btn"
+                        id="paco-vec-cancel"
+                        data-i18n-nl="Annuleren"
+                        data-i18n-en="Cancel"
+                    >
+                        Annuleren
+                    </button>
+                    <button
+                        type="button"
+                        class="paco-cta-btn"
+                        id="paco-vec-apply"
+                        data-i18n-nl="Vector Plaatsen"
+                        data-i18n-en="Apply Vector"
+                    >
+                        Vector Plaatsen
+                    </button>
+                </div>
+            </div>
+        </div>
+        )}
+
+        <!-- NON-BLOCKING BILINGUAL TOAST -->
+        <div class="paco-toast" id="paco-toast" hidden role="status" aria-live="polite"></div>
+    </section>
+</BaseLayout>
+
+<style lang="scss">
+    .paco-studio {
+        --paco-bg: #f6f7f9;
+        --paco-panel: #ffffff;
+        --paco-panel-soft: #f9fafb;
+        --paco-panel-head: #fafbfd;
+        --paco-border: #d1d5db;
+        --paco-border-strong: #9ca3af;
+        --paco-card-border: #d1d5db;
+        --paco-card-shadow: none;
+        --paco-blue: #3181c6;
+        --paco-blue-hover: #105f94;
+        --paco-blue-soft: rgba(49, 129, 198, 0.1);
+        --paco-active-bg: #eff6ff;
+        --paco-active-border: #3181c6;
+        --paco-sky: #4db2ec;
+        --paco-magenta: #c90066;
+        --paco-magenta-hover: #b0025b;
+        --paco-cta-bg: #c90066;
+        --paco-cta-hover: #b0025b;
+        --paco-cta-fg: #ffffff;
+        --paco-ink: #00061a;
+        --paco-text: #111827;
+        --paco-body: #374151;
+        --paco-muted: #6b7280;
+        --paco-mono: 'Inconsolata', monospace;
+
+        /* Sharp non-rounded geometry tokens (Style A default: 0px–2px) */
+        --paco-r-card: 2px;
+        --paco-r-ctrl: 2px;
+        --paco-r-sm: 1px;
+        --paco-r-tag: 2px;
+
+        width: 100%;
+        max-width: none;
+        min-height: 100vh;
+        margin: 0;
+        padding: 0.5rem 1rem 0.65rem;
+        background: var(--paco-bg);
+        font-family: 'Albert Sans', sans-serif;
+        color: var(--paco-text);
+        box-sizing: border-box;
+
+        button,
+        input,
+        select {
+            font-family: inherit;
+        }
+    }
+
+    .paco-header {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 0.75rem;
+        padding-bottom: 0.55rem;
+        margin-bottom: 0.65rem;
+        border-bottom: 1px solid var(--paco-border);
+
+        .paco-brand-row {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            margin-bottom: 0;
+        }
+
+        .paco-brand-logo {
+            height: 24px;
+            width: auto;
+            display: block;
+            object-fit: contain;
+        }
+
+        .paco-brand-sep {
+            width: 1px;
+            height: 18px;
+            background: var(--paco-border-strong);
+            display: inline-block;
+        }
+
+        .paco-eyebrow {
+            display: inline-block;
+            font-family: 'Albert Sans', sans-serif;
+            font-size: 0.82rem;
+            font-weight: 800;
+            letter-spacing: -0.01em;
+            color: var(--paco-blue);
+            background: var(--paco-blue-soft);
+            padding: 0.22rem 0.6rem;
+            border-radius: var(--paco-r-tag);
+
+            &[hidden] {
+                display: none !important;
+            }
+        }
+
+        .paco-version-pill {
+            display: inline-block;
+            font-family: var(--paco-mono);
+            font-size: 0.68rem;
+            font-weight: 600;
+            letter-spacing: 0.04em;
+            color: var(--paco-muted);
+            background: #f1f5f9;
+            border: 1px solid var(--paco-border);
+            padding: 0.16rem 0.48rem;
+            border-radius: var(--paco-r-tag);
+        }
+
+        h1 {
+            margin: 0;
+            font-size: clamp(1.3rem, 2.1vw, 1.85rem);
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            color: var(--paco-ink);
+
+            em {
+                font-style: italic;
+                color: var(--paco-blue);
+            }
+        }
+
+        .paco-subtitle {
+            margin: 0.3rem 0 0;
+            font-size: 0.87rem;
+            color: var(--paco-muted);
+            max-width: 68ch;
+        }
+    }
+
+    .paco-header__actions {
+        display: flex;
+        align-items: center;
+        gap: 0.65rem;
+        flex-wrap: wrap;
+    }
+
+    .state-io-group {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.25rem;
+        background: var(--paco-panel);
+        border: 1px solid var(--paco-border);
+        border-radius: var(--paco-r-ctrl);
+        padding: 3px;
+    }
+
+    .utility-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        background: transparent;
+        border: none;
+        border-radius: var(--paco-r-sm);
+        color: var(--paco-body);
+        font-size: 0.76rem;
+        font-weight: 700;
+        padding: 0.4rem 0.68rem;
+        cursor: pointer;
+        transition: background 0.15s ease, color 0.15s ease;
+
+        &:hover {
+            background: var(--paco-active-bg);
+            color: var(--paco-blue);
+        }
+
+        &.subtle {
+            color: var(--paco-muted);
+            &:hover {
+                background: #fef2f2;
+                color: #dc2626;
+            }
+        }
+    }
+
+    .lang-switch {
+        display: inline-flex;
+        background: var(--paco-panel);
+        border: 1px solid var(--paco-border);
+        border-radius: var(--paco-r-ctrl);
+        padding: 3px;
+        gap: 2px;
+    }
+
+    .lang-btn {
+        background: transparent;
+        border: none;
+        color: var(--paco-muted);
+        font-family: var(--paco-mono);
+        font-size: 0.76rem;
+        font-weight: 700;
+        padding: 0.4rem 0.7rem;
+        border-radius: var(--paco-r-sm);
+        cursor: pointer;
+        transition: all 0.15s ease;
+
+        &:hover {
+            color: var(--paco-ink);
+        }
+
+        &.active {
+            background: var(--paco-blue-soft);
+            color: var(--paco-blue);
+            box-shadow: inset 0 0 0 1px var(--paco-active-border);
+        }
+    }
+
+    .paco-cta-btn {
+        background: var(--paco-cta-bg);
+        color: var(--paco-cta-fg);
+        border: 1px solid var(--paco-cta-bg);
+        border-radius: var(--paco-r-ctrl);
+        padding: 0.64rem 1.15rem;
+        font-weight: 700;
+        font-size: 0.84rem;
+        cursor: pointer;
+        transition: background 0.15s ease, border-color 0.15s ease;
+
+        &:hover {
+            background: var(--paco-cta-hover);
+            border-color: var(--paco-cta-hover);
+        }
+    }
+
+    .paco-workspace {
+        position: relative;
+        display: grid;
+        grid-template-columns: 320px minmax(0, 1fr);
+        gap: 1rem;
+        align-items: stretch;
+        width: 100%;
+        height: var(--paco-workspace-h, calc(100dvh - 82px));
+        min-height: 520px;
+        max-height: none;
+    }
+
+    /* LEFT SIDEBAR FLAT CARDS */
+    .paco-menu {
+        display: flex;
+        flex-direction: column;
+        gap: 0.55rem;
+        height: 100%;
+        overflow-y: auto;
+        padding-right: 2px;
+        box-sizing: border-box;
+    }
+
+    .paco-card {
+        background: var(--paco-panel);
+        border: 1px solid var(--paco-card-border);
+        border-radius: var(--paco-r-card);
+        box-shadow: var(--paco-card-shadow);
+        overflow: hidden;
+        flex-shrink: 0;
+    }
+
+    .paco-card--overflow {
+        overflow: visible;
+    }
+
+    .paco-card--flat {
+        .paco-card__head {
+            padding: 0.55rem 0.78rem;
+            border-bottom: 1px solid var(--paco-border);
+            background: var(--paco-panel-head);
+        }
+
+        .paco-card__body {
+            padding: 0.62rem 0.78rem 0.7rem;
+        }
+    }
+
+    .paco-card--preflight {
+        .paco-preflight-head {
+            border-bottom: none;
+        }
+
+        &[data-has-body='true'] .paco-preflight-head {
+            border-bottom: 1px solid var(--paco-border);
+        }
+
+        .paco-preflight-body[hidden] {
+            display: none;
+        }
+    }
+
+    .paco-card__head {
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+
+        &.between {
+            justify-content: space-between;
+        }
+
+        h2 {
+            margin: 0;
+            font-size: 0.73rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--paco-ink);
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+    }
+
+    /* REF AUTOCOMPLETE */
+    .ref-autocomplete {
+        position: relative;
+        width: 100%;
+    }
+
+    .paco-input {
+        width: 100%;
+        box-sizing: border-box;
+        background: #ffffff;
+        border: 1px solid var(--paco-border-strong);
+        border-radius: var(--paco-r-sm);
+        color: var(--paco-ink);
+        padding: 0.4rem 0.55rem;
+        font-family: var(--paco-mono);
+        font-size: 0.76rem;
+        font-weight: 700;
+
+        &:focus {
+            outline: none;
+            border-color: var(--paco-blue);
+            box-shadow: 0 0 0 1px var(--paco-blue);
+        }
+
+        &::placeholder {
+            font-family: 'Albert Sans', sans-serif;
+            font-weight: 500;
+            color: var(--paco-muted);
+        }
+    }
+
+    .ref-dropdown {
+        position: absolute;
+        top: calc(100% + 3px);
+        left: 0;
+        right: 0;
+        z-index: 40;
+        background: #ffffff;
+        border: 1px solid var(--paco-border-strong);
+        border-radius: var(--paco-r-sm);
+        box-shadow: 0 10px 24px rgba(0, 6, 26, 0.14);
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+
+        &[hidden] {
+            display: none;
+        }
+    }
+
+    :global(.ref-option-btn) {
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+        width: 100%;
+        padding: 0.28rem 0.46rem;
+        border: none;
+        border-bottom: 1px solid var(--paco-border);
+        background: #ffffff;
+        text-align: left;
+        cursor: pointer;
+        font-family: inherit;
+        font-size: 0.7rem;
+        line-height: 1.22;
+        transition: background 0.12s ease;
+
+        &:last-child {
+            border-bottom: none;
+        }
+
+        &:hover,
+        &.active {
+            background: var(--paco-active-bg);
+        }
+    }
+
+    :global(.ref-opt-swatch) {
+        width: 12px;
+        height: 12px;
+        border-radius: 1px;
+        border: 1px solid rgba(0, 6, 26, 0.24);
+        flex-shrink: 0;
+    }
+
+    :global(.ref-opt-meta) {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        flex: 1;
+        gap: 1px;
+    }
+
+    :global(.ref-opt-top) {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.35rem;
+        font-size: 0.7rem;
+        color: var(--paco-ink);
+    }
+
+    :global(.ref-opt-top strong) {
+        font-family: var(--paco-mono);
+        font-size: 0.72rem;
+        font-weight: 700;
+        color: var(--paco-ink);
+    }
+
+    :global(.ref-opt-color) {
+        font-size: 0.64rem;
+        font-weight: 600;
+        color: var(--paco-blue);
+        white-space: nowrap;
+    }
+
+    :global(.ref-opt-desc) {
+        font-size: 0.61rem;
+        color: var(--paco-muted);
+        white-space: normal;
+        line-height: 1.2;
+    }
+
+    :global(.ref-empty-msg) {
+        padding: 0.45rem 0.55rem;
+        font-size: 0.68rem;
+        color: var(--paco-muted);
+        text-align: center;
+    }
+
+    .product-taxonomy-grid {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 0.42rem;
+        margin-top: 0.44rem;
+
+        .prod-field {
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .field-label {
+            font-size: 0.62rem;
+            margin-bottom: 0.18rem;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .paco-select {
+            padding: 0.32rem 0.38rem;
+            font-size: 0.71rem;
+            line-height: 1.25;
+            text-overflow: ellipsis;
+        }
+    }
+
+    .product-spec-line {
+        margin-top: 0.38rem;
+        font-family: var(--paco-mono);
+        font-size: 0.67rem;
+        font-weight: 600;
+        color: var(--paco-body);
+        line-height: 1.3;
+        padding: 0.26rem 0.45rem;
+        background: var(--paco-panel-soft);
+        border: 1px solid var(--paco-border);
+        border-radius: var(--paco-r-sm);
+    }
+
+    .segmented-grid {
+        display: grid;
+        gap: 0.36rem;
+
+        &.cols-2 {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+    }
+
+    .seg-btn {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        justify-content: center;
+        gap: 0.1rem;
+        background: var(--paco-panel-soft);
+        border: 1px solid var(--paco-border);
+        border-radius: var(--paco-r-ctrl);
+        padding: 0.44rem 0.55rem;
+        color: var(--paco-text);
+        cursor: pointer;
+        text-align: left;
+        transition: all 0.15s ease;
+
+        &:hover {
+            border-color: var(--paco-active-border);
+            background: var(--paco-active-bg);
+        }
+
+        .seg-head-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            width: 100%;
+            gap: 0.35rem;
+        }
+
+        .zone-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: var(--paco-r-sm);
+            flex-shrink: 0;
+            background: #d1d5db;
+            transition: background 0.15s ease, box-shadow 0.15s ease;
+
+            &[data-active='true'] {
+                background: #16a34a;
+                box-shadow: 0 0 6px rgba(22, 163, 74, 0.45);
+            }
+        }
+
+        .seg-single {
+            font-size: 0.75rem;
+            font-weight: 700;
+            color: var(--paco-ink);
+            line-height: 1.2;
+        }
+
+        &.active {
+            border-color: var(--paco-active-border);
+            background: var(--paco-active-bg);
+            box-shadow: inset 0 0 0 1px var(--paco-active-border);
+
+            .seg-single {
+                color: var(--paco-blue-hover);
+            }
+        }
+    }
+
+    .method-summary {
+        margin: 0.5rem 0 0.6rem;
+        font-size: 0.72rem;
+        line-height: 1.38;
+        color: var(--paco-muted);
+    }
+
+    .field-label {
+        display: block;
+        font-size: 0.67rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--paco-muted);
+        margin-bottom: 0.32rem;
+
+        &.mt-sm {
+            margin-top: 0.6rem;
+        }
+        &.mb-0 {
+            margin-bottom: 0;
+        }
+    }
+
+    .pms-lookup-row {
+        display: flex;
+        align-items: center;
+        gap: 0.35rem;
+        margin-top: 0.42rem;
+
+        input[type='color'] {
+            width: 32px;
+            height: 29px;
+            flex-shrink: 0;
+            border: 1px solid var(--paco-border-strong);
+            background: #ffffff;
+            border-radius: var(--paco-r-sm);
+            cursor: pointer;
+            padding: 2px;
+
+            &:disabled {
+                opacity: 0.45;
+                cursor: not-allowed;
+            }
+        }
+    }
+
+    .pms-search-input {
+        flex: 1;
+        min-width: 0;
+        width: 100%;
+        background: #ffffff;
+        border: 1px solid var(--paco-border-strong);
+        border-radius: var(--paco-r-sm);
+        color: var(--paco-ink);
+        padding: 0.36rem 0.52rem;
+        font-size: 0.74rem;
+
+        &:focus {
+            outline: none;
+            border-color: var(--paco-blue);
+        }
+
+        &:disabled {
+            background: var(--paco-panel-soft);
+            color: var(--paco-muted);
+            cursor: not-allowed;
+        }
+    }
+
+    .pms-search-results {
+        margin-top: 0.32rem;
+        max-height: 148px;
+        overflow-y: auto;
+        border: 1px solid var(--paco-border);
+        border-radius: var(--paco-r-sm);
+        background: #ffffff;
+        display: flex;
+        flex-direction: column;
+
+        &[hidden] {
+            display: none;
+        }
+    }
+
+    :global(.pms-result-btn) {
+        display: flex;
+        align-items: center;
+        gap: 0.45rem;
+        width: 100%;
+        padding: 0.32rem 0.48rem;
+        border: none;
+        border-bottom: 1px solid var(--paco-border);
+        background: transparent;
+        text-align: left;
+        cursor: pointer;
+        font-size: 0.7rem;
+        color: var(--paco-ink);
+
+        &:last-child {
+            border-bottom: none;
+        }
+
+        &:hover,
+        &.active {
+            background: var(--paco-active-bg);
+            color: var(--paco-blue-hover);
+        }
+
+        .pms-result-chip {
+            width: 13px;
+            height: 13px;
+            border-radius: 3px;
+            border: 1px solid rgba(0, 6, 26, 0.22);
+            flex-shrink: 0;
+        }
+
+        .pms-result-code {
+            font-family: var(--paco-mono);
+            font-weight: 700;
+            white-space: nowrap;
+        }
+
+        .pms-result-name {
+            color: var(--paco-muted);
+            font-size: 0.66rem;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            flex: 1;
+            min-width: 0;
+        }
+    }
+
+    .pms-search-empty {
+        padding: 0.42rem 0.5rem;
+        font-size: 0.69rem;
+        color: var(--paco-muted);
+        text-align: center;
+    }
+
+    .nearest-pms-bar {
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+        margin-top: 0.38rem;
+        padding: 0.3rem 0.45rem;
+        border-radius: var(--paco-r-sm);
+        background: var(--paco-panel-soft);
+        border: 1px solid var(--paco-border);
+
+        &[data-disabled='true'] {
+            opacity: 0.5;
+        }
+
+        .nearest-pms-chip {
+            width: 14px;
+            height: 14px;
+            border-radius: 3px;
+            border: 1px solid rgba(0, 6, 26, 0.22);
+            flex-shrink: 0;
+        }
+
+        .nearest-pms-text {
+            flex: 1;
+            min-width: 0;
+            font-family: var(--paco-mono);
+            font-size: 0.67rem;
+            font-weight: 700;
+            color: var(--paco-body);
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .nearest-pms-apply-btn {
+            background: #ffffff;
+            border: 1px solid var(--paco-active-border);
+            border-radius: var(--paco-r-sm);
+            color: var(--paco-blue-hover);
+            font-size: 0.67rem;
+            font-weight: 700;
+            padding: 0.16rem 0.42rem;
+            cursor: pointer;
+            flex-shrink: 0;
+
+            &:hover:not(:disabled) {
+                background: var(--paco-blue);
+                border-color: var(--paco-blue);
+                color: #ffffff;
+            }
+
+            &:disabled {
+                cursor: not-allowed;
+            }
+        }
+    }
+
+    .paco-select {
+        width: 100%;
+        background: #ffffff;
+        border: 1px solid var(--paco-border-strong);
+        border-radius: var(--paco-r-sm);
+        color: var(--paco-ink);
+        padding: 0.4rem 0.5rem;
+        font-size: 0.75rem;
+        font-weight: 600;
+
+        &:focus {
+            outline: none;
+            border-color: var(--paco-blue);
+        }
+
+        &:disabled {
+            background: var(--paco-panel-soft);
+            color: var(--paco-muted);
+            cursor: not-allowed;
+        }
+    }
+
+    .checkbox-row {
+        display: flex;
+        align-items: center;
+        gap: 0.45rem;
+        font-size: 0.74rem;
+        color: var(--paco-text);
+        cursor: pointer;
+
+        input[type='checkbox'] {
+            accent-color: var(--paco-blue);
+        }
+
+        &.mt-sm {
+            margin-top: 0.65rem;
+        }
+    }
+
+    .info-callout {
+        background: var(--paco-active-bg);
+        border-left: 3px solid var(--paco-blue);
+        border-radius: var(--paco-r-sm);
+        padding: 0.55rem 0.65rem;
+        font-size: 0.74rem;
+        line-height: 1.4;
+        color: var(--paco-body);
+    }
+
+    .die-meter {
+        margin-top: 0.75rem;
+        padding-top: 0.6rem;
+        border-top: 1px solid var(--paco-border);
+
+        .die-meter__bar {
+            height: 7px;
+            background: #e5e7eb;
+            border-radius: var(--paco-r-sm);
+            overflow: hidden;
+            margin-bottom: 0.35rem;
+        }
+
+        .die-meter__fill {
+            height: 100%;
+            background: #16a34a;
+            transition: width 0.2s ease, background 0.2s ease;
+
+            &[data-status='over'] {
+                background: #dc2626;
+            }
+        }
+
+        .die-meter__label {
+            display: block;
+            font-family: var(--paco-mono);
+            font-size: 0.7rem;
+            color: var(--paco-muted);
+        }
+    }
+
+    .artwork-zone-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+        margin-bottom: 0.6rem;
+    }
+
+    .active-zone-pill {
+        font-family: var(--paco-mono);
+        font-size: 0.68rem;
+        font-weight: 700;
+        padding: 0.16rem 0.52rem;
+        border-radius: var(--paco-r-tag);
+        background: var(--paco-blue-soft);
+        color: var(--paco-blue);
+        border: 1px solid var(--paco-active-border);
+    }
+
+    .upload-row {
+        display: flex;
+        gap: 0.45rem;
+        align-items: center;
+    }
+
+    .artwork-actions-row {
+        display: flex;
+        gap: 0.4rem;
+        margin-top: 0.45rem;
+
+        .small-btn {
+            flex: 1;
+        }
+    }
+
+    .upload-btn {
+        flex: 1;
+        text-align: center;
+        background: var(--paco-panel-soft);
+        border: 1.5px dashed var(--paco-border-strong);
+        border-radius: var(--paco-r-ctrl);
+        padding: 0.55rem 0.7rem;
+        font-size: 0.76rem;
+        font-weight: 700;
+        color: var(--paco-blue);
+        cursor: pointer;
+        transition: all 0.15s ease;
+
+        &:hover {
+            border-color: var(--paco-blue);
+            background: var(--paco-active-bg);
+        }
+    }
+
+    .small-btn {
+        background: var(--paco-panel);
+        border: 1px solid var(--paco-border-strong);
+        border-radius: var(--paco-r-ctrl);
+        color: var(--paco-text);
+        font-size: 0.74rem;
+        font-weight: 700;
+        padding: 0.42rem 0.68rem;
+        cursor: pointer;
+        transition: all 0.15s ease;
+
+        &:hover:not(:disabled) {
+            background: var(--paco-panel-soft);
+            border-color: var(--paco-ink);
+        }
+
+        &:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+
+        &.accent {
+            border-color: var(--paco-active-border);
+            background: var(--paco-active-bg);
+            color: var(--paco-blue-hover);
+
+            &:hover:not(:disabled) {
+                background: var(--paco-blue-soft);
+            }
+        }
+
+        &.danger {
+            border-color: rgba(220, 38, 38, 0.3);
+            color: #dc2626;
+
+            &:hover:not(:disabled) {
+                background: #fef2f2;
+                border-color: rgba(220, 38, 38, 0.55);
+            }
+        }
+    }
+
+    .artwork-meta-pill {
+        margin-top: 0.55rem;
+        font-family: var(--paco-mono);
+        font-size: 0.72rem;
+        font-weight: 600;
+        padding: 0.34rem 0.55rem;
+        border-radius: var(--paco-r-sm);
+        background: #f0fdf4;
+        color: #15803d;
+        border: 1px solid #bbf7d0;
+        word-break: break-word;
+
+        &[data-kind='raster'] {
+            background: #fffbeb;
+            color: #b45309;
+            border-color: #fde68a;
+        }
+
+        &[data-kind='empty'] {
+            background: var(--paco-panel-soft);
+            color: var(--paco-muted);
+            border-color: var(--paco-border);
+        }
+    }
+
+    .pf-badge {
+        font-family: var(--paco-mono);
+        font-size: 0.68rem;
+        font-weight: 700;
+        padding: 0.16rem 0.48rem;
+        border-radius: var(--paco-r-tag);
+        border: 1px solid transparent;
+
+        &[data-status='ok'] {
+            background: #dcfce7;
+            color: #15803d;
+        }
+        &[data-status='warning'] {
+            background: #fef3c7;
+            color: #b45309;
+        }
+        &[data-status='error'] {
+            background: #fee2e2;
+            color: #b91c1c;
+        }
+        &[data-status='idle'] {
+            background: #f3f4f6;
+            color: var(--paco-muted);
+        }
+    }
+
+    .pf-list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 0.45rem;
+    }
+
+    .pf-item {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.5rem;
+        padding: 0.48rem 0.55rem;
+        border-radius: var(--paco-r-sm);
+        border: 1px solid transparent;
+
+        &.pf-ok {
+            background: #f0fdf4;
+            border-color: #bbf7d0;
+        }
+        &.pf-info {
+            background: #eff6ff;
+            border-color: #bfdbfe;
+        }
+        &.pf-warning {
+            background: #fffbeb;
+            border-color: #fde68a;
+        }
+        &.pf-error {
+            background: #fef2f2;
+            border-color: #fecaca;
+        }
+
+        .pf-tag {
+            font-family: var(--paco-mono);
+            font-size: 0.64rem;
+            font-weight: 700;
+            padding: 0.12rem 0.34rem;
+            border-radius: var(--paco-r-sm);
+            background: #ffffff;
+            border: 1px solid rgba(0, 6, 26, 0.14);
+            color: var(--paco-ink);
+            flex-shrink: 0;
+            margin-top: 1px;
+        }
+
+        .pf-copy p {
+            margin: 0;
+            line-height: 1.32;
+        }
+
+        .pf-nl {
+            font-size: 0.74rem;
+            color: var(--paco-ink);
+        }
+    }
+
+    /* 3D VIEWPORT PANEL */
+    .paco-viewport-panel {
+        position: sticky;
+        top: 1rem;
+        min-width: 0;
+        width: 100%;
+    }
+
+    .viewport-frame {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        min-height: 520px;
+        background: #d4d6d9;
+        border: 1px solid var(--paco-card-border);
+        border-radius: var(--paco-r-card);
+        box-shadow: var(--paco-card-shadow);
+        overflow: hidden;
+    }
+
+    .three-stage {
+        width: 100%;
+        height: 100%;
+        display: block;
+
+        :global(canvas) {
+            width: 100% !important;
+            height: 100% !important;
+            max-width: none !important;
+            display: block !important;
+        }
+    }
+
+    .viewport-top-bar {
+        position: absolute;
+        top: 0.85rem;
+        left: 0.85rem;
+        right: 0.85rem;
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 0.5rem;
+        z-index: 4;
+        pointer-events: none;
+
+        & > * {
+            pointer-events: auto;
+        }
+    }
+
+    .vp-top-actions {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+    }
+
+    .viewport-badges {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.4rem;
+        align-items: center;
+    }
+
+    .status-pill {
+        font-family: var(--paco-mono);
+        font-size: 0.7rem;
+        font-weight: 700;
+        padding: 0.28rem 0.58rem;
+        border-radius: var(--paco-r-tag);
+        backdrop-filter: blur(10px);
+        background: rgba(255, 255, 255, 0.92);
+        border: 1px solid var(--paco-border);
+        color: var(--paco-ink);
+
+        &.backend-pill[data-backend='webgpu'] {
+            border-color: rgba(22, 163, 74, 0.55);
+            color: #15803d;
+        }
+        &.backend-pill[data-backend='webgl2'] {
+            border-color: rgba(49, 129, 198, 0.55);
+            color: var(--paco-blue-hover);
+        }
+        &.rig-pill[data-mode='glb'] {
+            border-color: rgba(49, 129, 198, 0.55);
+            color: var(--paco-blue-hover);
+        }
+        &.zone-pill {
+            border-color: var(--paco-active-border);
+            color: var(--paco-blue-hover);
+        }
+    }
+
+    .vp-btn {
+        background: rgba(255, 255, 255, 0.94);
+        backdrop-filter: blur(10px);
+        border: 1px solid var(--paco-border);
+        color: var(--paco-ink);
+        font-size: 0.84rem;
+        font-weight: 700;
+        padding: 0.42rem 0.82rem;
+        border-radius: var(--paco-r-ctrl);
+        cursor: pointer;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+        transition: all 0.15s ease;
+
+        &:hover {
+            background: #ffffff;
+            border-color: var(--paco-blue);
+            color: var(--paco-blue);
+        }
+
+        &.active {
+            background: var(--paco-blue);
+            border-color: var(--paco-blue);
+            color: #ffffff;
+        }
+    }
+
+    /* COLLAPSIBLE LIGHTING DEBUG POPOVER */
+    .lighting-popover {
+        position: absolute;
+        top: 3.15rem;
+        right: 0.85rem;
+        width: 288px;
+        max-width: calc(100% - 1.7rem);
+        max-height: calc(100% - 4.4rem);
+        overflow-y: auto;
+        background: rgba(255, 255, 255, 0.96);
+        backdrop-filter: blur(12px);
+        border: 1px solid var(--paco-border-strong);
+        border-radius: var(--paco-r-card);
+        padding: 0.72rem;
+        z-index: 6;
+        box-shadow: 0 10px 28px rgba(0, 6, 26, 0.14);
+
+        &[hidden] {
+            display: none;
+        }
+    }
+
+    .lighting-popover__head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.4rem;
+        padding-bottom: 0.5rem;
+        margin-bottom: 0.55rem;
+        border-bottom: 1px solid var(--paco-border);
+    }
+
+    .lighting-popover__title {
+        font-family: var(--paco-mono);
+        font-size: 0.72rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--paco-ink);
+    }
+
+    .lighting-popover__head-actions {
+        display: inline-flex;
+        gap: 0.25rem;
+    }
+
+    .lighting-mini-btn {
+        background: var(--paco-panel-soft);
+        border: 1px solid var(--paco-border);
+        border-radius: var(--paco-r-sm);
+        color: var(--paco-body);
+        font-family: var(--paco-mono);
+        font-size: 0.66rem;
+        font-weight: 700;
+        padding: 0.18rem 0.44rem;
+        cursor: pointer;
+
+        &:hover {
+            border-color: var(--paco-blue);
+            color: var(--paco-blue);
+        }
+    }
+
+    .lighting-preset-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.3rem;
+        margin-bottom: 0.65rem;
+    }
+
+    .lighting-preset-btn {
+        background: var(--paco-panel-soft);
+        border: 1px solid var(--paco-border);
+        border-radius: var(--paco-r-sm);
+        color: var(--paco-text);
+        font-size: 0.69rem;
+        font-weight: 700;
+        padding: 0.34rem 0.42rem;
+        text-align: left;
+        cursor: pointer;
+        transition: all 0.12s ease;
+
+        &:hover {
+            border-color: var(--paco-active-border);
+            background: var(--paco-active-bg);
+        }
+
+        &.active {
+            background: var(--paco-blue);
+            border-color: var(--paco-blue);
+            color: #ffffff;
+        }
+    }
+
+    .lighting-sliders {
+        display: flex;
+        flex-direction: column;
+        gap: 0.42rem;
+    }
+
+    .lighting-slider-row {
+        display: flex;
+        flex-direction: column;
+        gap: 0.14rem;
+
+        .ls-meta {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.68rem;
+            font-weight: 600;
+            color: var(--paco-body);
+
+            strong {
+                font-family: var(--paco-mono);
+                font-size: 0.69rem;
+                color: var(--paco-blue);
+            }
+        }
+
+        input[type='range'] {
+            width: 100%;
+            margin: 0;
+            accent-color: var(--paco-blue);
+            cursor: pointer;
+        }
+    }
+
+    .lighting-backdrop-row {
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+        padding-top: 0.35rem;
+        margin-top: 0.15rem;
+        border-top: 1px solid var(--paco-border);
+
+        .ls-meta {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.68rem;
+            font-weight: 600;
+            color: var(--paco-body);
+
+            strong {
+                font-family: var(--paco-mono);
+                font-size: 0.69rem;
+                color: var(--paco-blue);
+            }
+        }
+    }
+
+    .backdrop-swatch-bar {
+        display: flex;
+        align-items: center;
+        gap: 0.35rem;
+
+        input[type='color'] {
+            width: 30px;
+            height: 22px;
+            padding: 1px;
+            border: 1px solid var(--paco-border-strong);
+            border-radius: var(--paco-r-sm);
+            background: #ffffff;
+            cursor: pointer;
+        }
+    }
+
+    .bg-swatch-btn {
+        flex: 1;
+        height: 22px;
+        border: 1px solid rgba(0, 6, 26, 0.25);
+        border-radius: var(--paco-r-sm);
+        cursor: pointer;
+        transition: transform 0.1s ease, box-shadow 0.12s ease;
+
+        &:hover {
+            border-color: var(--paco-blue);
+        }
+
+        &.active {
+            border: 2px solid var(--paco-blue);
+            box-shadow: 0 0 0 1px #ffffff inset;
+        }
+    }
+
+    .lighting-fx-section {
+        display: flex;
+        flex-direction: column;
+        gap: 0.36rem;
+        padding-top: 0.45rem;
+        margin-top: 0.2rem;
+        border-top: 1px solid var(--paco-border);
+    }
+
+    .lighting-fx-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-family: var(--paco-mono);
+        font-size: 0.67rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--paco-ink);
+    }
+
+    .fx-mode-pill {
+        font-size: 0.62rem;
+        padding: 0.1rem 0.36rem;
+        border-radius: var(--paco-r-tag);
+        background: #dcfce7;
+        color: #15803d;
+
+        &[data-active='false'] {
+            background: #f3f4f6;
+            color: var(--paco-muted);
+        }
+    }
+
+    .fx-toggle-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.24rem 0.4rem;
+    }
+
+    .fx-check-row {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.32rem;
+        font-size: 0.68rem;
+        font-weight: 600;
+        color: var(--paco-body);
+        cursor: pointer;
+
+        input[type='checkbox'] {
+            accent-color: var(--paco-blue);
+            margin: 0;
+            cursor: pointer;
+        }
+    }
+
+    /* MODEL LOADING PROGRESS BAR */
+    .vp-loader-overlay {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(223, 229, 236, 0.72);
+        backdrop-filter: blur(4px);
+        z-index: 5;
+
+        &[hidden] {
+            display: none;
+        }
+    }
+
+    .vp-loader-box {
+        width: 240px;
+        background: var(--paco-panel);
+        border: 1px solid var(--paco-border-strong);
+        border-radius: var(--paco-r-card);
+        padding: 0.72rem 0.85rem;
+        box-shadow: 0 8px 24px rgba(0, 6, 26, 0.12);
+    }
+
+    .vp-loader-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 0.5rem;
+        margin-bottom: 0.45rem;
+    }
+
+    .vp-loader-title {
+        font-size: 0.73rem;
+        font-weight: 700;
+        color: var(--paco-ink);
+    }
+
+    .vp-loader-pct {
+        font-family: var(--paco-mono);
+        font-size: 0.72rem;
+        font-weight: 700;
+        color: var(--paco-blue);
+    }
+
+    .vp-loader-track {
+        width: 100%;
+        height: 5px;
+        background: var(--paco-panel-soft);
+        border: 1px solid var(--paco-border);
+        border-radius: var(--paco-r-sm);
+        overflow: hidden;
+    }
+
+    .vp-loader-fill {
+        width: 0%;
+        height: 100%;
+        background: var(--paco-blue);
+        transition: width 0.12s linear;
+    }
+
+    .viewport-bottom-bar {
+        position: absolute;
+        bottom: 0.85rem;
+        left: 0.85rem;
+        right: 0.85rem;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: flex-end;
+        gap: 0.6rem;
+        z-index: 4;
+        pointer-events: none;
+
+        & > * {
+            pointer-events: auto;
+        }
+    }
+
+    .lid-controls-group {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.45rem;
+        width: 364px;
+        max-width: calc(100% - 1rem);
+    }
+
+    .lid-slider-wrap {
+        display: flex;
+        align-items: center;
+        gap: 0.58rem;
+        background: rgba(255, 255, 255, 0.94);
+        backdrop-filter: blur(10px);
+        border: 1px solid var(--paco-border);
+        padding: 0.44rem 0.8rem 0.44rem 0.5rem;
+        border-radius: var(--paco-r-ctrl);
+        width: 100%;
+        box-sizing: border-box;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+
+        .lid-play-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 28px;
+            height: 28px;
+            border: 1px solid var(--paco-border-strong);
+            border-radius: var(--paco-r-sm);
+            background: #ffffff;
+            color: var(--paco-blue);
+            font-size: 0.78rem;
+            line-height: 1;
+            cursor: pointer;
+            flex-shrink: 0;
+            transition: all 0.14s ease;
+
+            &:hover {
+                background: var(--paco-active-bg);
+                border-color: var(--paco-blue);
+            }
+
+            &.playing {
+                background: var(--paco-blue);
+                border-color: var(--paco-blue);
+                color: #ffffff;
+            }
+        }
+
+        label {
+            font-size: 0.875rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: var(--paco-ink);
+            white-space: nowrap;
+        }
+
+        input[type='range'] {
+            flex: 1;
+            min-width: 185px;
+            height: 6px;
+            accent-color: var(--paco-blue);
+            cursor: pointer;
+        }
+
+        .lid-pct {
+            font-family: var(--paco-mono);
+            font-size: 0.92rem;
+            font-weight: 700;
+            color: var(--paco-blue);
+            min-width: 42px;
+            text-align: right;
+        }
+    }
+
+    .lid-presets {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        align-items: center;
+        gap: 3px;
+        background: rgba(255, 255, 255, 0.94);
+        backdrop-filter: blur(10px);
+        border: 1px solid var(--paco-border);
+        border-radius: var(--paco-r-ctrl);
+        padding: 4px;
+        width: 100%;
+        box-sizing: border-box;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+    }
+
+    .lid-preset-btn {
+        background: transparent;
+        border: none;
+        border-radius: var(--paco-r-sm);
+        color: var(--paco-body);
+        font-size: 0.86rem;
+        font-weight: 700;
+        padding: 0.38rem 0.65rem;
+        white-space: nowrap;
+        text-align: center;
+        cursor: pointer;
+        transition: all 0.15s ease;
+
+        &:hover {
+            background: var(--paco-active-bg);
+            color: var(--paco-blue);
+        }
+
+        &.active {
+            background: var(--paco-blue);
+            color: #ffffff;
+        }
+    }
+
+    .orbit-hint {
+        font-family: 'Albert Sans', sans-serif;
+        font-size: 0.78rem;
+        font-weight: 600;
+        color: var(--paco-body);
+        background: rgba(255, 255, 255, 0.94);
+        backdrop-filter: blur(8px);
+        border: 1px solid var(--paco-border);
+        padding: 0.36rem 0.72rem;
+        border-radius: var(--paco-r-ctrl);
+        box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
+    }
+
+    /* RIGHT PANEL: FULL-HEIGHT 2D STUDIO FRAME */
+    .paco-proof-panel {
+        position: sticky;
+        top: 1rem;
+        min-width: 0;
+        width: 100%;
+    }
+
+    .proof-canvas-wrap {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        min-height: 520px;
+        border-radius: var(--paco-r-card);
+        overflow: hidden;
+        background: #faf9f6;
+        border: 1px solid var(--paco-card-border);
+        box-shadow: var(--paco-card-shadow);
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            max-width: none;
+            touch-action: none;
+        }
+    }
+
+    .proof-top-overlay {
+        position: absolute;
+        top: 0.85rem;
+        left: 0.85rem;
+        right: 0.85rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+        z-index: 4;
+        pointer-events: none;
+
+        & > * {
+            pointer-events: auto;
+        }
+    }
+
+    .proof-top-bar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 0.5rem;
+        flex-wrap: wrap;
+        min-height: 46px;
+    }
+
+    .proof-top-left {
+        display: flex;
+        align-items: center;
+        gap: 0.45rem;
+    }
+
+    .zone-switcher-bar {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        align-items: center;
+        gap: 3px;
+        width: 276px;
+        max-width: 100%;
+        background: rgba(255, 255, 255, 0.94);
+        backdrop-filter: blur(10px);
+        border: 1px solid var(--paco-border-strong);
+        border-radius: var(--paco-r-ctrl);
+        padding: 3px;
+        box-sizing: border-box;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+    }
+
+    .zone-pill-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.38rem;
+        background: transparent;
+        border: none;
+        border-radius: var(--paco-r-sm);
+        padding: 0.36rem 0.56rem;
+        font-size: 0.84rem;
+        font-weight: 700;
+        color: var(--paco-body);
+        white-space: nowrap;
+        cursor: pointer;
+        transition: all 0.15s ease;
+
+        .zone-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: var(--paco-r-sm);
+            background: #cbd5e1;
+            flex-shrink: 0;
+
+            &[data-active='true'] {
+                background: #16a34a;
+                box-shadow: 0 0 5px rgba(22, 163, 74, 0.55);
+            }
+        }
+
+        &:hover {
+            background: var(--paco-active-bg);
+            color: var(--paco-blue-hover);
+        }
+
+        &.active {
+            background: var(--paco-blue);
+            color: #ffffff;
+
+            .zone-dot[data-active='true'] {
+                background: #4ade80;
+            }
+        }
+    }
+
+    .dims-toggle-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+        background: rgba(255, 255, 255, 0.94);
+        backdrop-filter: blur(10px);
+        border: 1px solid var(--paco-border);
+        border-radius: var(--paco-r-ctrl);
+        padding: 0.4rem 0.78rem;
+        font-size: 0.84rem;
+        font-weight: 700;
+        color: var(--paco-ink);
+        cursor: pointer;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+
+        input[type='checkbox'] {
+            width: 15px;
+            height: 15px;
+            accent-color: var(--paco-blue);
+            cursor: pointer;
+            margin: 0;
+        }
+    }
+
+    .proof-selection-bar {
+        display: flex;
+        flex-direction: column;
+        gap: 0.48rem;
+        width: 276px;
+        max-width: calc(100% - 1rem);
+        align-self: flex-start;
+        background: rgba(255, 255, 255, 0.95);
+        backdrop-filter: blur(10px);
+        border: 1px solid var(--paco-active-border);
+        border-radius: var(--paco-r-ctrl);
+        padding: 0.56rem 0.68rem;
+        box-sizing: border-box;
+        box-shadow: 0 4px 14px rgba(0, 6, 26, 0.08);
+
+        &[hidden] {
+            display: none;
+        }
+
+        .proof-scale-block {
+            display: flex;
+            flex-direction: column;
+            gap: 0.35rem;
+
+            .proof-scale-head {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 0.5rem;
+            }
+
+            label {
+                font-size: 0.82rem;
+                font-weight: 700;
+                color: var(--paco-ink);
+                white-space: nowrap;
+            }
+
+            input[type='range'] {
+                width: 100%;
+                height: 6px;
+                accent-color: var(--paco-blue);
+                cursor: pointer;
+            }
+        }
+
+        .proof-numeric-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 0.42rem;
+            padding-top: 0.45rem;
+            border-top: 1px solid var(--paco-border);
+        }
+
+        .proof-rot-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.45rem;
+        }
+
+        .proof-toolbar__buttons {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 0.4rem;
+            padding-top: 0.45rem;
+            border-top: 1px solid var(--paco-border);
+
+            .small-btn {
+                font-size: 0.82rem;
+                padding: 0.38rem 0.6rem;
+                text-align: center;
+            }
+        }
+
+        .numeric-field {
+            display: flex;
+            flex-direction: column;
+            gap: 0.18rem;
+            font-size: 0.74rem;
+            font-weight: 700;
+            color: var(--paco-muted);
+
+            &.numeric-field--inline {
+                flex-direction: row;
+                align-items: center;
+                gap: 0.38rem;
+
+                input[type='number'] {
+                    width: 62px;
+                }
+            }
+
+            span {
+                font-family: var(--paco-mono);
+                text-transform: uppercase;
+            }
+
+            input[type='number'] {
+                width: 100%;
+                box-sizing: border-box;
+                background: #ffffff;
+                border: 1px solid var(--paco-border-strong);
+                border-radius: var(--paco-r-sm);
+                color: var(--paco-ink);
+                -moz-appearance: textfield;
+                appearance: textfield;
+
+                &::-webkit-outer-spin-button,
+                &::-webkit-inner-spin-button {
+                    -webkit-appearance: none;
+                    margin: 0;
+                }
+                font-family: var(--paco-mono);
+                font-size: 0.84rem;
+                font-weight: 700;
+                padding: 0.28rem 0.4rem;
+                text-align: right;
+
+                &:focus {
+                    outline: none;
+                    border-color: var(--paco-blue);
+                }
+            }
+        }
+
+        .rot-quick-group {
+            display: inline-flex;
+            border: 1px solid var(--paco-border-strong);
+            border-radius: var(--paco-r-sm);
+            overflow: hidden;
+        }
+
+        .rot-quick-btn {
+            background: var(--paco-panel-soft);
+            border: none;
+            border-right: 1px solid var(--paco-border);
+            color: var(--paco-body);
+            font-family: var(--paco-mono);
+            font-size: 0.78rem;
+            font-weight: 700;
+            padding: 0.3rem 0.52rem;
+            cursor: pointer;
+
+            &:last-child {
+                border-right: none;
+            }
+
+            &:hover {
+                background: var(--paco-active-bg);
+                color: var(--paco-blue);
+            }
+
+            &.active {
+                background: var(--paco-blue);
+                color: #ffffff;
+            }
+        }
+    }
+
+    .mono-readout {
+        font-family: var(--paco-mono);
+        font-size: 0.84rem;
+        font-weight: 700;
+        color: var(--paco-blue-hover);
+        white-space: nowrap;
+    }
+
+    .proof-bottom-bar {
+        position: absolute;
+        bottom: 0.85rem;
+        left: 0.85rem;
+        right: 0.85rem;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 0.5rem;
+        z-index: 4;
+        pointer-events: none;
+
+        & > * {
+            pointer-events: auto;
+        }
+    }
+
+    .proof-bottom-left {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.4rem;
+    }
+
+    .proof-readout-pill,
+    .proof-hint-pill {
+        font-family: var(--paco-mono);
+        font-size: 0.78rem;
+        font-weight: 700;
+        color: var(--paco-ink);
+        background: rgba(255, 255, 255, 0.94);
+        backdrop-filter: blur(8px);
+        border: 1px solid var(--paco-border);
+        padding: 0.36rem 0.72rem;
+        border-radius: var(--paco-r-ctrl);
+        box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
+    }
+
+    .proof-hint-pill {
+        font-family: 'Albert Sans', sans-serif;
+        font-weight: 600;
+        color: var(--paco-body);
+    }
+
+    .proof-zoom-group {
+        display: inline-flex;
+        align-items: center;
+        background: rgba(255, 255, 255, 0.94);
+        backdrop-filter: blur(8px);
+        border: 1px solid var(--paco-border);
+        border-radius: var(--paco-r-ctrl);
+        overflow: hidden;
+        box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
+    }
+
+    .zoom-btn {
+        background: transparent;
+        border: none;
+        border-right: 1px solid var(--paco-border);
+        color: var(--paco-ink);
+        font-family: var(--paco-mono);
+        font-size: 0.86rem;
+        font-weight: 700;
+        padding: 0.36rem 0.68rem;
+        cursor: pointer;
+
+        &:last-child {
+            border-right: none;
+        }
+
+        &:hover {
+            background: var(--paco-active-bg);
+            color: var(--paco-blue);
+        }
+
+        &.reset {
+            font-size: 0.82rem;
+            min-width: 58px;
+        }
+    }
+
+    /* SUBMISSION MODAL (LIGHT PACO THEME) */
+    .paco-modal-backdrop {
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 6, 26, 0.55);
+        backdrop-filter: blur(5px);
+        z-index: 12000;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 1.5rem;
+
+        &[hidden] {
+            display: none;
+        }
+    }
+
+    .paco-modal {
+        background: var(--paco-panel);
+        border: 1px solid var(--paco-border-strong);
+        border-radius: var(--paco-r-card);
+        width: 100%;
+        max-width: 1060px;
+        max-height: 92vh;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        box-shadow: 0 24px 64px rgba(0, 6, 26, 0.25);
+    }
+
+    .paco-modal__head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 1rem 1.25rem;
+        border-bottom: 1px solid var(--paco-border);
+        background: var(--paco-panel-head);
+
+        .paco-eyebrow {
+            display: block;
+            font-family: var(--paco-mono);
+            font-size: 0.7rem;
+            font-weight: 700;
+            color: var(--paco-blue);
+            letter-spacing: 0.1em;
+        }
+
+        h2 {
+            margin: 0.15rem 0 0;
+            font-size: 1.12rem;
+            font-weight: 800;
+            color: var(--paco-ink);
+        }
+
+        .modal-close {
+            background: var(--paco-panel);
+            border: 1px solid var(--paco-border-strong);
+            color: var(--paco-ink);
+            border-radius: var(--paco-r-ctrl);
+            width: 34px;
+            height: 34px;
+            cursor: pointer;
+            font-size: 0.95rem;
+            font-weight: 700;
+
+            &:hover {
+                background: var(--paco-panel-soft);
+            }
+        }
+    }
+
+    .paco-modal__body {
+        padding: 1.15rem 1.25rem;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+    }
+
+    .submission-summary-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+        gap: 0.55rem;
+    }
+
+    :global(.submission-summary-grid > div) {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+        background: var(--paco-panel-soft);
+        border: 1px solid var(--paco-border);
+        border-radius: var(--paco-r-ctrl);
+        padding: 0.55rem 0.75rem;
+    }
+
+    :global(.submission-summary-grid > div > span) {
+        font-size: 0.68rem;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: #64748b;
+        font-weight: 600;
+    }
+
+    :global(.submission-summary-grid > div > strong) {
+        font-size: 0.84rem;
+        color: #0f172a;
+        font-weight: 700;
+    }
+
+    .paco-export-modal {
+        max-width: 1180px;
+    }
+
+    .export-controls-bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.85rem;
+        background: var(--paco-panel-soft);
+        border: 1px solid var(--paco-border);
+        border-radius: var(--paco-r-ctrl);
+        padding: 0.6rem 0.85rem;
+    }
+
+    .export-ctrl-group {
+        display: flex;
+        align-items: center;
+        gap: 0.6rem;
+        flex-wrap: wrap;
+    }
+
+    .export-ctrl-label {
+        font-size: 0.7rem;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--paco-muted);
+    }
+
+    .proof-style-picker {
+        display: inline-flex;
+        gap: 3px;
+        background: #ffffff;
+        border: 1px solid var(--paco-border-strong);
+        border-radius: var(--paco-r-ctrl);
+        padding: 2px;
+    }
+
+    .style-pill-btn {
+        background: transparent;
+        border: none;
+        border-radius: var(--paco-r-sm);
+        color: var(--paco-body);
+        font-size: 0.73rem;
+        font-weight: 700;
+        padding: 0.32rem 0.68rem;
+        cursor: pointer;
+        transition: all 0.14s ease;
+
+        &:hover {
+            background: var(--paco-active-bg);
+            color: var(--paco-blue);
+        }
+
+        &.active {
+            background: var(--paco-blue);
+            color: #ffffff;
+        }
+    }
+
+    .version-stepper {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.25rem;
+        background: #ffffff;
+        border: 1px solid var(--paco-border-strong);
+        border-radius: var(--paco-r-ctrl);
+        padding: 2px 4px;
+
+        .ver-step-btn {
+            background: var(--paco-panel-soft);
+            border: 1px solid var(--paco-border);
+            border-radius: var(--paco-r-sm);
+            color: var(--paco-ink);
+            font-family: var(--paco-mono);
+            font-weight: 700;
+            width: 24px;
+            height: 24px;
+            cursor: pointer;
+
+            &:hover {
+                border-color: var(--paco-blue);
+                color: var(--paco-blue);
+            }
+        }
+
+        .ver-prefix {
+            font-family: var(--paco-mono);
+            font-size: 0.76rem;
+            font-weight: 700;
+            color: var(--paco-muted);
+            padding-left: 4px;
+        }
+
+        input[type='number'] {
+            width: 44px;
+            border: none;
+            background: transparent;
+            font-family: var(--paco-mono);
+            font-size: 0.8rem;
+            font-weight: 800;
+            color: var(--paco-ink);
+            text-align: center;
+
+            &:focus {
+                outline: none;
+            }
+        }
+    }
+
+    .ver-bump-pill {
+        background: #fffbeb;
+        border: 1px solid #f59e0b;
+        color: #b45309;
+        border-radius: var(--paco-r-sm);
+        font-size: 0.68rem;
+        font-weight: 700;
+        padding: 0.2rem 0.45rem;
+        cursor: pointer;
+        margin-left: 0.25rem;
+
+        &:hover {
+            background: #fef3c7;
+        }
+    }
+
+    .export-preview-split {
+        display: grid;
+        grid-template-columns: 1.55fr 1fr;
+        gap: 1rem;
+        align-items: start;
+
+        @media (max-width: 860px) {
+            grid-template-columns: 1fr;
+        }
+    }
+
+    .export-pdf-col {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+    }
+
+    .pdf-preview-header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+    }
+
+    .pdf-tabs {
+        display: inline-flex;
+        gap: 3px;
+        background: var(--paco-panel-soft);
+        border: 1px solid var(--paco-border);
+        border-radius: var(--paco-r-ctrl);
+        padding: 2px;
+    }
+
+    .pdf-tab-btn {
+        background: transparent;
+        border: none;
+        border-radius: var(--paco-r-sm);
+        color: var(--paco-body);
+        font-size: 0.74rem;
+        font-weight: 700;
+        padding: 0.34rem 0.7rem;
+        cursor: pointer;
+
+        &[hidden] {
+            display: none;
+        }
+
+        &:hover {
+            background: var(--paco-active-bg);
+            color: var(--paco-blue);
+        }
+
+        &.active {
+            background: var(--paco-blue);
+            color: #ffffff;
+        }
+    }
+
+    .pdf-filename-pill {
+        font-size: 0.7rem;
+        color: var(--paco-muted);
+    }
+
+    .pdf-frame-shell {
+        position: relative;
+        width: 100%;
+        height: 490px;
+        border: 1px solid var(--paco-border-strong);
+        border-radius: var(--paco-r-sm);
+        background: #f3f4f6;
+        overflow: hidden;
+
+        iframe {
+            width: 100%;
+            height: 100%;
+            border: none;
+            display: block;
+            background: #ffffff;
+        }
+    }
+
+    .pdf-loading-badge {
+        position: absolute;
+        top: 0.65rem;
+        right: 0.65rem;
+        background: rgba(0, 6, 26, 0.82);
+        color: #ffffff;
+        font-family: var(--paco-mono);
+        font-size: 0.7rem;
+        font-weight: 700;
+        padding: 0.25rem 0.55rem;
+        border-radius: var(--paco-r-sm);
+    }
+
+    .export-side-col {
+        display: flex;
+        flex-direction: column;
+        gap: 0.85rem;
+
+        h3 {
+            margin: 0;
+            font-size: 0.73rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--paco-muted);
+        }
+    }
+
+    .submission-3d-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0.75rem;
+
+        &.vertical {
+            grid-template-columns: 1fr 1fr;
+
+            @media (max-width: 1020px) {
+                grid-template-columns: 1fr 1fr;
+            }
+        }
+
+        .card-head-mini {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 0.32rem;
+        }
+
+        .mini-dl-btn {
+            background: var(--paco-panel-soft);
+            border: 1px solid var(--paco-border);
+            border-radius: var(--paco-r-sm);
+            color: var(--paco-blue-hover);
+            font-family: var(--paco-mono);
+            font-size: 0.65rem;
+            font-weight: 700;
+            padding: 0.14rem 0.42rem;
+            cursor: pointer;
+
+            &:hover:not(:disabled) {
+                border-color: var(--paco-blue);
+                background: var(--paco-active-bg);
+            }
+
+            &:disabled {
+                opacity: 0.4;
+                cursor: not-allowed;
+            }
+        }
+
+        .submission-3d-card img {
+            width: 100%;
+            border-radius: var(--paco-r-sm);
+            border: 1px solid var(--paco-border);
+            background: #d4d6d9;
+            aspect-ratio: 4 / 3;
+            object-fit: contain;
+            display: block;
+        }
+    }
+
+    .export-zip-manifest {
+        background: var(--paco-panel-soft);
+        border: 1px solid var(--paco-border);
+        border-radius: var(--paco-r-ctrl);
+        padding: 0.65rem 0.78rem;
+
+        h3 {
+            margin-bottom: 0.45rem;
+        }
+
+        ul {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 0.28rem;
+        }
+
+        :global(li) {
+            font-family: var(--paco-mono);
+            font-size: 0.69rem;
+            color: var(--paco-ink);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.4rem;
+            padding: 0.18rem 0;
+            border-bottom: 1px dashed rgba(0, 6, 26, 0.08);
+
+            &:last-child {
+                border-bottom: none;
+            }
+        }
+
+        :global(li span.zip-tag) {
+            font-size: 0.62rem;
+            font-weight: 700;
+            color: var(--paco-blue);
+            background: var(--paco-blue-soft);
+            padding: 0.06rem 0.34rem;
+            border-radius: var(--paco-r-sm);
+            flex-shrink: 0;
+        }
+    }
+
+    .paco-modal__foot {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 0.65rem;
+        padding: 0.9rem 1.25rem;
+        border-top: 1px solid var(--paco-border);
+        background: var(--paco-panel-head);
+
+        .modal-foot-left,
+        .modal-foot-right {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0.5rem;
+        }
+    }
+
+    /* SAMPLE VECTOR BUTTONS */
+    .sample-btn-row {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0.3rem;
+        margin-top: 0.45rem;
+    }
+
+    .sample-mini-btn {
+        background: var(--paco-panel-soft);
+        border: 1px solid var(--paco-border);
+        border-radius: var(--paco-r-ctrl);
+        padding: 0.36rem 0.25rem;
+        font-size: 0.69rem;
+        font-weight: 700;
+        color: var(--paco-ink);
+        text-align: center;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        cursor: pointer;
+        transition: all 0.15s ease;
+
+        &:hover {
+            border-color: var(--paco-active-border);
+            background: var(--paco-active-bg);
+            color: var(--paco-blue-hover);
+        }
+
+        &.active {
+            border-color: var(--paco-active-border);
+            background: var(--paco-active-bg);
+            box-shadow: inset 0 0 0 1px var(--paco-active-border);
+            color: var(--paco-blue-hover);
+        }
+    }
+
+    /* VECTORIZE STUDIO MODAL */
+    .paco-vec-modal {
+        max-width: 920px;
+    }
+
+    .vec-controls-bar {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 0.75rem;
+        align-items: end;
+        background: var(--paco-panel-soft);
+        border: 1px solid var(--paco-border);
+        border-radius: var(--paco-r-ctrl);
+        padding: 0.72rem 0.85rem;
+
+        @media (max-width: 760px) {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+    }
+
+    .vec-ctrl {
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+
+        .vec-ctrl__meta {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.7rem;
+            font-weight: 700;
+            color: var(--paco-body);
+
+            strong {
+                font-family: var(--paco-mono);
+                font-size: 0.72rem;
+                color: var(--paco-blue);
+            }
+        }
+
+        input[type='range'] {
+            width: 100%;
+            margin: 0;
+            accent-color: var(--paco-blue);
+            cursor: pointer;
+        }
+    }
+
+    .lighting-backdrop-row {
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+        padding-top: 0.35rem;
+        margin-top: 0.15rem;
+        border-top: 1px solid var(--paco-border);
+
+        .ls-meta {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.68rem;
+            font-weight: 600;
+            color: var(--paco-body);
+
+            strong {
+                font-family: var(--paco-mono);
+                font-size: 0.69rem;
+                color: var(--paco-blue);
+            }
+        }
+    }
+
+    .backdrop-swatch-bar {
+        display: flex;
+        align-items: center;
+        gap: 0.35rem;
+
+        input[type='color'] {
+            width: 30px;
+            height: 22px;
+            padding: 1px;
+            border: 1px solid var(--paco-border-strong);
+            border-radius: var(--paco-r-sm);
+            background: #ffffff;
+            cursor: pointer;
+        }
+    }
+
+    .bg-swatch-btn {
+        flex: 1;
+        height: 22px;
+        border: 1px solid rgba(0, 6, 26, 0.25);
+        border-radius: var(--paco-r-sm);
+        cursor: pointer;
+        transition: transform 0.1s ease, box-shadow 0.12s ease;
+
+        &:hover {
+            border-color: var(--paco-blue);
+        }
+
+        &.active {
+            border: 2px solid var(--paco-blue);
+            box-shadow: 0 0 0 1px #ffffff inset;
+        }
+    }
+
+    .vec-invert-check {
+        padding-bottom: 0.15rem;
+        font-weight: 700;
+    }
+
+    .vec-preview-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.85rem;
+
+        @media (max-width: 700px) {
+            grid-template-columns: 1fr;
+        }
+    }
+
+    .vec-pane {
+        display: flex;
+        flex-direction: column;
+        gap: 0.4rem;
+    }
+
+    .vec-pane__head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 0.5rem;
+        font-size: 0.72rem;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--paco-muted);
+    }
+
+    .vec-stage {
+        height: 290px;
+        border: 1px solid var(--paco-border);
+        border-radius: var(--paco-r-sm);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 1rem;
+        overflow: hidden;
+
+        img,
+        :global(svg) {
+            max-width: 100%;
+            max-height: 100%;
+            width: auto;
+            height: auto;
+            object-fit: contain;
+            display: block;
+        }
+    }
+
+    .checkerboard {
+        background-color: #ffffff;
+        background-image:
+            linear-gradient(45deg, #f3f4f6 25%, transparent 25%),
+            linear-gradient(-45deg, #f3f4f6 25%, transparent 25%),
+            linear-gradient(45deg, transparent 75%, #f3f4f6 75%),
+            linear-gradient(-45deg, transparent 75%, #f3f4f6 75%);
+        background-size: 16px 16px;
+        background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+    }
+
+    /* NON-BLOCKING TOAST */
+    .paco-toast {
+        position: fixed;
+        bottom: 1.25rem;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 13000;
+        background: var(--paco-ink);
+        color: #ffffff;
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        border-radius: var(--paco-r-ctrl);
+        padding: 0.62rem 1rem;
+        font-size: 0.78rem;
+        font-weight: 600;
+        max-width: min(92vw, 560px);
+        box-shadow: 0 12px 30px rgba(0, 6, 26, 0.28);
+
+        &[hidden] {
+            display: none;
+        }
+    }
+
+    /* CLIENT REVIEW & PIP STAGE STYLES */
+    .utility-btn.accent {
+        color: var(--paco-blue);
+
+        &:hover {
+            background: var(--paco-blue);
+            color: #ffffff;
+        }
+    }
+
+    .paco-review-eyebrow[hidden],
+    .review-spec-strip[hidden],
+    .paco-review-download-btn[hidden],
+    .pip-card-overlay[hidden],
+    .mode-toggle-btn[hidden] {
+        display: none;
+    }
+
+    .review-spec-strip {
+        margin-top: 0.35rem;
+        display: inline-flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.35rem;
+        font-family: var(--paco-mono);
+        font-size: 0.76rem;
+        font-weight: 700;
+        color: var(--paco-ink);
+        background: var(--paco-panel);
+        border: 1px solid var(--paco-border);
+        border-radius: var(--paco-r-tag);
+        padding: 0.28rem 0.65rem;
+    }
+
+    .header-preset-wrap {
+        display: inline-flex;
+        align-items: center;
+    }
+
+    .review-preset-select {
+        background: var(--paco-panel);
+        border: 1px solid var(--paco-border);
+        border-radius: var(--paco-r-ctrl);
+        color: var(--paco-ink);
+        font-size: 0.76rem;
+        font-weight: 700;
+        padding: 0.44rem 0.65rem;
+        max-width: 280px;
+        cursor: pointer;
+
+        &:focus {
+            outline: none;
+            border-color: var(--paco-blue);
+        }
+    }
+
+    .mode-toggle-btn {
+        background: var(--paco-panel);
+        border: 1px solid var(--paco-border-strong);
+        border-radius: var(--paco-r-ctrl);
+        color: var(--paco-ink);
+        font-size: 0.76rem;
+        font-weight: 700;
+        padding: 0.48rem 0.85rem;
+        cursor: pointer;
+        transition: all 0.15s ease;
+
+        &:hover {
+            background: var(--paco-active-bg);
+            border-color: var(--paco-blue);
+            color: var(--paco-blue);
+        }
+
+        &[data-active='true'] {
+            background: var(--paco-active-bg);
+            border-color: var(--paco-active-border);
+            color: var(--paco-blue-hover);
+        }
+    }
+
+    .pip-card-overlay {
+        position: absolute;
+        inset: 0;
+        z-index: 8;
+        pointer-events: none;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        padding: 0.55rem;
+        background: linear-gradient(
+            to top,
+            rgba(0, 6, 26, 0.22) 0%,
+            rgba(0, 6, 26, 0) 44%
+        );
+    }
+
+    .pip-badge {
+        align-self: flex-start;
+        font-family: var(--paco-mono);
+        font-size: 0.66rem;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+        color: var(--paco-ink);
+        background: rgba(255, 255, 255, 0.94);
+        border: 1px solid var(--paco-border);
+        border-radius: var(--paco-r-sm);
+        padding: 0.14rem 0.42rem;
+    }
+
+    .pip-swap-btn {
+        align-self: flex-end;
+        pointer-events: auto;
+        background: rgba(255, 255, 255, 0.96);
+        border: 1px solid var(--paco-border-strong);
+        border-radius: var(--paco-r-ctrl);
+        color: var(--paco-ink);
+        font-size: 0.72rem;
+        font-weight: 700;
+        padding: 0.34rem 0.64rem;
+        cursor: pointer;
+        box-shadow: 0 2px 8px rgba(0, 6, 26, 0.14);
+        transition: all 0.15s ease;
+
+        &:hover {
+            background: var(--paco-blue);
+            border-color: var(--paco-blue);
+            color: #ffffff;
+        }
+    }
+
+    .paco-review-sidebar {
+        display: none;
+    }
+
+    /* CENTERED 3D / 2D STAGE SWITCHER (visible in BOTH Editor & Client Review modes) */
+    .review-center-switch {
+        display: inline-flex;
+        position: absolute;
+        top: 0.9rem;
+        left: calc(320px + 1rem + (100% - 320px - 1rem) / 2);
+        transform: translateX(-50%);
+        z-index: 30;
+        background: rgba(255, 255, 255, 0.96);
+        border: 1px solid var(--paco-border-strong);
+        border-radius: var(--paco-r-ctrl);
+        padding: 4px;
+        gap: 4px;
+        box-shadow: 0 6px 20px rgba(0, 6, 26, 0.14);
+    }
+
+    .review-center-btn {
+        background: transparent;
+        border: none;
+        border-radius: var(--paco-r-sm);
+        padding: 0.54rem 1.35rem;
+        font-size: 0.88rem;
+        font-weight: 700;
+        letter-spacing: 0.01em;
+        color: var(--paco-muted);
+        cursor: pointer;
+        white-space: nowrap;
+        transition: all 0.15s ease;
+
+        &:hover {
+            color: var(--paco-ink);
+            background: rgba(0, 6, 26, 0.04);
+        }
+
+        &.active {
+            background: var(--paco-blue);
+            color: #ffffff;
+        }
+    }
+
+    .paco-studio[data-mode='review'] {
+        padding-bottom: 0.75rem;
+
+        .paco-menu,
+        #paco-selection-toolbar,
+        #paco-lighting-toggle,
+        #paco-lighting-popover,
+        .state-io-group,
+        .review-share-group,
+        #paco-open-submission,
+        .paco-subtitle,
+        .paco-editor-eyebrow {
+            display: none !important;
+        }
+
+        .paco-review-eyebrow {
+            display: inline-block;
+        }
+
+        .review-spec-strip {
+            display: inline-flex;
+        }
+
+        .paco-review-download-btn {
+            display: inline-flex;
+            align-items: center;
+        }
+
+        .paco-workspace {
+            position: relative;
+            display: grid;
+            grid-template-columns: 300px minmax(0, 1fr);
+            gap: 1rem;
+            align-items: stretch;
+            width: 100%;
+            height: var(--paco-workspace-h, calc(100dvh - 82px));
+            min-height: 520px;
+            max-height: none;
+        }
+
+        .paco-review-sidebar {
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+            background: var(--paco-panel);
+            border: 1px solid var(--paco-border-strong);
+            border-radius: var(--paco-r-card);
+            padding: 1rem;
+            overflow-y: auto;
+            height: 100%;
+            box-sizing: border-box;
+        }
+
+        :global(.review-spec-title) {
+            font-size: 0.72rem;
+            font-weight: 800;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: var(--paco-blue);
+            margin: 0 0 0.2rem;
+        }
+
+        :global(.review-spec-product) {
+            font-size: 0.96rem;
+            font-weight: 700;
+            color: var(--paco-ink);
+            line-height: 1.3;
+            margin: 0;
+        }
+
+        :global(.review-spec-list) {
+            display: flex;
+            flex-direction: column;
+            border-top: 1px solid var(--paco-border);
+            margin: 0;
+            padding: 0;
+        }
+
+        :global(.review-spec-row) {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 0.6rem;
+            padding: 0.48rem 0;
+            border-bottom: 1px solid var(--paco-border);
+            font-size: 0.78rem;
+        }
+
+        :global(.review-spec-row span) {
+            color: var(--paco-muted);
+            font-weight: 600;
+            flex-shrink: 0;
+        }
+
+        :global(.review-spec-row strong) {
+            color: var(--paco-ink);
+            font-weight: 700;
+            text-align: right;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+        }
+
+        :global(.review-swatch-dot) {
+            width: 11px;
+            height: 11px;
+            border-radius: 1px;
+            border: 1px solid rgba(0, 0, 0, 0.25);
+            display: inline-block;
+            flex-shrink: 0;
+        }
+
+        :global(.review-zone-card) {
+            background: #f8fafc;
+            border: 1px solid var(--paco-border);
+            border-radius: var(--paco-r-sm);
+            padding: 0.65rem 0.75rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.32rem;
+        }
+
+        :global(.review-zone-head) {
+            font-size: 0.72rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--paco-blue);
+            margin-bottom: 0.1rem;
+        }
+
+        :global(.review-zone-line) {
+            display: flex;
+            justify-content: space-between;
+            gap: 0.5rem;
+            font-size: 0.75rem;
+        }
+
+        :global(.review-zone-line span) {
+            color: var(--paco-muted);
+        }
+
+        :global(.review-zone-line strong) {
+            color: var(--paco-ink);
+            font-weight: 700;
+            text-align: right;
+        }
+
+        .review-center-switch {
+            left: calc(300px + 1rem + (100% - 300px - 1rem) / 2);
+        }
+    }
+
+    .paco-studio[data-hero='3d'] {
+        .paco-viewport-panel {
+            position: relative;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            min-height: 0;
+            z-index: 1;
+        }
+
+        .viewport-frame {
+            width: 100%;
+            height: 100%;
+            min-height: 0;
+        }
+
+        .viewport-bottom-bar {
+            right: 0.85rem;
+        }
+
+        .paco-proof-panel,
+        #paco-pip-2d-overlay,
+        #paco-pip-3d-overlay {
+            display: none !important;
+        }
+    }
+
+    .paco-studio[data-hero='2d'] {
+        .paco-proof-panel {
+            position: relative;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            min-height: 0;
+            z-index: 1;
+        }
+
+        .proof-canvas-wrap {
+            width: 100%;
+            height: 100%;
+            min-height: 0;
+        }
+
+        .proof-bottom-bar {
+            right: 0.85rem;
+        }
+
+        .paco-viewport-panel,
+        #paco-pip-2d-overlay,
+        #paco-pip-3d-overlay {
+            display: none !important;
+        }
+    }
+
+    @media (max-width: 900px) {
+        .paco-studio {
+            .paco-workspace {
+                grid-template-columns: 1fr;
+                height: auto;
+                min-height: 0;
+                max-height: none;
+            }
+            .paco-menu,
+            .paco-review-sidebar {
+                order: 2;
+                height: auto;
+                overflow-y: visible;
+            }
+            .paco-viewport-panel,
+            .paco-proof-panel {
+                order: 1;
+                height: 70vh;
+                min-height: 440px;
+            }
+            .review-center-switch {
+                left: 50%;
+            }
+        }
+        .paco-studio[data-mode='review'] {
+            .paco-workspace {
+                grid-template-columns: 1fr;
+                height: auto;
+                min-height: 0;
+                max-height: none;
+            }
+            .review-center-switch {
+                left: 50%;
+            }
+        }
+    }
+
+    @media (max-width: 760px) {
+        .paco-studio {
+            .review-center-btn {
+                padding: 0.45rem 0.95rem;
+                font-size: 0.8rem;
+            }
+            .orbit-hint,
+            .proof-hint-pill {
+                display: none;
+            }
+        }
+    }
+</style>
+
+<script>
+    import { initPacoConfigurator } from './index';
+
+    let cleanup: (() => void) | undefined;
+
+    document.addEventListener('astro:page-load', () => {
+        if (document.getElementById('paco-3d-container')) {
+            if (cleanup) cleanup();
+            cleanup = initPacoConfigurator();
+        }
+    });
+
+    document.addEventListener('astro:before-swap', () => {
+        if (cleanup) {
+            cleanup();
+            cleanup = undefined;
+        }
+    });
+</script>

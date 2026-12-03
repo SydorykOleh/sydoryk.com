@@ -11,3 +11,9 @@ Read the matching skill file before acting:
 - Upwork proposal with deployed webpage and short Upwork hook: `.skills/generate-upwork-proposal_link.md`
 - Plain-text Upwork proposal only (no webpage): `.skills/generate-upwork-proposal.md`
 - Job cover letter webpage and PDF: `.skills/generate-cover-letter.md`
+
+## Paco Verpakkingen 3D + 2D Configurator
+- Architecture, WebGPU/WebGL2 fallback, and Houdini → `GLB` export contract (`public/models/paco/<ref>.glb`): see [`docs/paco-configurator.md`](docs/paco-configurator.md).
+- Canonical Paco Verpakkingen production rules & domain glossary (`Drukproef`, `Opstand`, `Stempel`, `Foliedruk`, `Diepdruk`, `Zeefdruk`):
+  - `G:\studio\clients\PacoVerpakkingen\2026-06-PacoVerpakkingen\05_agent\CONTEXT.md`
+  - `G:\studio\clients\PacoVerpakkingen\2026-06-PacoVerpakkingen\GLOSSARY.md`
