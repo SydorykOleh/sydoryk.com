@@ -98,4 +98,54 @@
 2. **Fix `8191` Houdini Unfold Dip:** Keep `8191` lid/flap `y >= 0` in Houdini so the `8191` floor-clamp guard can be removed.
 3. **2D vs. 3D Canonical Color Calibration:** Implement `calibrateKraftAlbedoFor3D(hex)` for full catalog scaling.
 4. **Update `THREE.PostProcessing` → `THREE.RenderPipeline`:** Clear the Three.js r184 rename warning.
-5. **Non-Tiled GPU Procedural Board Warp:** Evaluate Board Warp directly in the fragment shader via TSL `mx_fractal_noise_float` (WebGPU) / `onBeforeCompile` simplex noise (WebGL2) in rest-frame meter UV space (`TEXCOORD_1`) so cardboard undulation is 100% unique across the entire box with zero tiling and 0 ms CPU cost.
+
+---
+
+## 4. Completed in Session 3 (2026-12-05 Late Night — v0.2.x Polish)
+
+### Unified 4-Layer Lookdev Material Engine (`kraft-material.ts`, `kraft-worker.ts`, `viewport3d.ts`, `PacoConfiguratorPage.astro`, `PacoConfiguratorApp.ts`)
+- **Zero-Tiling GPU Procedural Board Warp:** Moved Layer 4 (`Board Warp`) off CPU onto the GPU shader (WebGPU TSL `mx_fractal_noise_float` via explicit `uv(0)` + `TBNViewMatrix`, plus WebGL2 `onBeforeCompile` FBM fallback) in continuous rest-frame meters with **0.0 ms** slider updates, 5× finer base frequency (`50.0 / procScale`), and zero tiling at any box size.
+- **Unified ColorCorrect + Mask Mix Pipeline (All 4 Layers):**
+  - Every layer (`Paper Grain`, `Scratches`, `Smudges`, `Board Warp`) now has the **exact same 4 visual sub-groups in the exact same order**:
+    1. **Main:** `Amount` (`0..1`), `Scale` (`0.25..4.0` / `0.05..4.0` for Board Warp), `Mask Gamma` (`0.1..5.0`)
+    2. **Normal / Bump:** `Amount` (`-1.5..1.5`)
+    3. **Roughness:** `Amount` (`0..1`), `Gamma` (`0.1..5.0`), `Gain` (`0..2.0`), `Lift` (`-0.5..0.5`)
+    4. **Color:** `Amount` (`0..1`), `Gamma` (`0.1..5.0`), `Gain` (`0..2.0`), `Lift` (`-0.5..0.5`)
+  - True Houdini/lookdev gamma semantics: `1.0` = exact no-op, `0–1` = darker/smoother, `1–5` = brighter/rougher, blended onto the accumulated incoming layer via that channel's mask (`mask * channelAmount * layerAmount`).
+  - Encoded `albedoModTex` (Live & Baked) as linear `0.5`-centered (`0.5 = 1.0×` decoded `× 2.0` in shader) so `gamma > 1` and `gain > 1` genuinely brighten up to `2×`.
+- **Click-to-Type Exact Numeric Inputs:** Clicking any blue parameter readout across **Lighting**, **Material**, or **Post-FX** opens an inline numeric editor (`Enter`/blur to apply, `Esc` to cancel, auto-expands slider min/max if needed, supports `%` and `,` decimals).
+
+### 3D Floor, Horizon & 2D Placement UX
+- **3D 2D-Grid Floor (New Default):** Added 5 switchable 3D floor styles in the **Lighting** popover (`Studio`, `2D Grid` [default], `2D Dots`, `Light Grid`, `Dark Grid`) with true 1:1 physical `10 mm` minor / `50 mm` major drafting grid + intersection dots matching the 2D Drukproef canvas (`#ECF2F9`, muted slate-blue ink).
+- **Clean Horizon & Zoom-Out Fog:** Set `fog: false` on all product & shadow materials, expanded floor disc to `14 m` (`repeat: 560×560`), pushed horizon fog to `2.8–7.5 m`, and added `scenePass.getViewZNode('depth')` distance fade (`2.2–4.5 m`) on WebGPU GTAO to eliminate the horizon AO band.
+- **Header & 2D Placement Polish:**
+  - Removed `#paco-review-spec-strip` from Client Review header and locked identical `48px` header height between Editor and Client Review modes.
+  - Stacked the 2D **Outside Lid / Inside Lid** switcher directly under the centered **3D View / 2D Proof** switcher.
+  - Centered the 2D live view on the **main lid** (so Outside ↔ Inside switching never jumps vertically).
+  - Enlarged the 2D placement controls panel to ~120% (`332px`), pinned flush top-left, added proportional **`H (mm)`** input in a 2×2 `X/Y/W/H` grid, and placed **`Center` | `Max Safe` | `Max Edge`** in 1 row (`Max Safe` respects `10 mm` margin + `250 cm²` die cap; `Max Edge` goes up to the `10 mm` safe margin ignoring the `250 cm²` cap).
+- **Pitch Draft Ready:** Updated `G:\studio\clients\PacoVerpakkingen\2026-06-PacoVerpakkingen\docs\paco-configurator-pitch-draft.md` (Magento integration, performance/mobile optimization, accurate Preview Mode wording).
+
+---
+
+## 5. Tomorrow's TODO List & Open Questions
+
+### Priority 1 — Dial In Final Lookdev Defaults (Main Focus)
+1. **Configure 4 Material Layers** in `/paco-studio-internal` (`Paper Grain`, `Scratches`, `Smudges`, `Board Warp`):
+   - Check across all 3 substrates: **White Kraft (`9367`)**, **Black Kraft (`8191`)**, and **Royal Blue Kraft (`9410`)**.
+   - Click **Copy** in the Material popover and paste into `DEFAULT_MATERIAL_SETTINGS` (`kraft-material.ts`).
+2. **Configure Lighting & Post-FX Defaults:**
+   - Dial in `Key / Fill / Env / Rim` EVs, `Shadow Softness / Opacity`, `GTAO Preset`, and `Bloom Strength` across White, Black, and Royal Blue boxes.
+   - Update `LIGHTING_PRESETS.ecommerce.defaults` and `DEFAULT_POST_PROCESSING_SETTINGS` (`viewport3d.ts`).
+3. **Bake & Lock Universal 2K Kraft Textures (Optional for Monday Pitch):**
+   - Click **Bake** → **Save** to export `kraft_baked_normal/rough/albedo.webp` into `public/textures/paco/`, and switch `/paco-configurator` default to `Baked` for instant client load.
+
+### Priority 2 — Final Pre-Pitch Checks (Before Monday 10:30 AM CET)
+4. **Verify Live Deployed Preview URL:** Test `https://sydoryk.com/paco-configurator` in both Chrome/Edge (WebGPU) and Firefox/Zen (WebGL2), Editor Mode + Client Review Mode + 2D/3D switching + PDF/SVG upload.
+5. **Insert Preview Link & Send Pitch:** Paste the live preview URL into `docs/paco-configurator-pitch-draft.md` and send 1-on-1 to supervisor on Monday morning (10:30–11:15 AM CET).
+
+### Open Questions to Decide Tomorrow
+- **Board Warp Swimming Check:** After the `uv(0)` + `TBNViewMatrix` fix, confirm whether Board Warp stays 100% locked during unfold/orbit on all 3 boxes (especially `8191` and `9367`).
+- **Horizon Seam Verification:** Confirm the `scenePass.getViewZNode('depth')` GTAO fade completely eliminated the horizon band when zoomed out at low grazing angles.
+- **Per-Substrate Roughness / Color Multipliers:** Do White (`9367`), Black (`8191`), and Blue (`9410`) all look great with the same single set of 4-layer defaults, or should dark vs. light substrates have slightly different color-gamma / sheen defaults?
+- **Default 3D Floor for Client Preview (`/paco-configurator`):** Keep **2D Grid** (`#ECF2F9`) as the default for the Monday pitch, or use **Studio** solid cyclorama for clients and **2D Grid** for Studio?
+- **Baked vs. Live for Monday Demo:** Ship Monday's pitch link with **Baked WebP** textures (instant load, zero CPU work) or keep **Live** worker compositing?

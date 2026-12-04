@@ -44,6 +44,13 @@ const description =
     'Interactive 3D WebGPU magnetic box configurator paired 1:1 with a live 2D Drukproef / Opstand layout sheet enforcing Paco Verpakkingen print constraints.';
 const keywords =
     'Paco Verpakkingen, Drukproef, Opstand, Magneetdoos, WebGPU, Three.js, Foliedruk, Diepdruk, Zeefdruk, Digitale Druk';
+
+const MATERIAL_LAYERS = [
+    { tab: 'base1', prefix: 'base', scaleMin: '0.25', scaleMax: '4.0', scaleStep: '0.25', bumpMin: '-1.5', bumpMax: '1.5' },
+    { tab: 'imp1', prefix: 'scratch', scaleMin: '0.25', scaleMax: '4.0', scaleStep: '0.25', bumpMin: '-1.5', bumpMax: '1.5' },
+    { tab: 'imp2', prefix: 'smudge', scaleMin: '0.25', scaleMax: '4.0', scaleStep: '0.25', bumpMin: '-1.5', bumpMax: '1.5' },
+    { tab: 'proc', prefix: 'proc', scaleMin: '0.05', scaleMax: '4.0', scaleStep: '0.05', bumpMin: '-1.5', bumpMax: '1.5' },
+] as const;
 ---
 
 <BaseLayout title={title} description={description} keywords={keywords} noindex={isStudio} hideNav={true} hideFooter={true}>
@@ -85,7 +92,6 @@ const keywords =
                     >KLANTVOORBEELD · ALLEEN-LEZEN</span>
                     <span class="paco-version-pill" title="Git build version">{versionLabel}</span>
                 </div>
-                <div class="review-spec-strip" id="paco-review-spec-strip" hidden></div>
             </div>
             <div class="paco-header__actions">
                 <div class="state-io-group">
@@ -203,22 +209,34 @@ const keywords =
             <!-- CLIENT REVIEW READ-ONLY SPEC SIDEBAR (visible only in Client Review mode) -->
             <aside class="paco-review-sidebar" id="paco-review-spec-panel" aria-label="Proof Specifications"></aside>
 
-            <!-- CENTERED BIG 3D / 2D SWITCHER (visible in BOTH Editor & Client Review modes) -->
-            <div class="review-center-switch" role="group" aria-label="Switch between 3D and 2D view">
-                <button
-                    type="button"
-                    class="review-center-btn active"
-                    data-paco-hero="3d"
-                    data-i18n-nl="3D Weergave"
-                    data-i18n-en="3D View"
-                >3D Weergave</button>
-                <button
-                    type="button"
-                    class="review-center-btn"
-                    data-paco-hero="2d"
-                    data-i18n-nl="2D Drukproef"
-                    data-i18n-en="2D Proof"
-                >2D Drukproef</button>
+            <!-- CENTERED BIG 3D / 2D SWITCHER + 2D ZONE SWITCHER DIRECTLY BELOW -->
+            <div class="stage-center-stack">
+                <div class="review-center-switch" role="group" aria-label="Switch between 3D and 2D view">
+                    <button
+                        type="button"
+                        class="review-center-btn active"
+                        data-paco-hero="3d"
+                        data-i18n-nl="3D Weergave"
+                        data-i18n-en="3D View"
+                    >3D Weergave</button>
+                    <button
+                        type="button"
+                        class="review-center-btn"
+                        data-paco-hero="2d"
+                        data-i18n-nl="2D Drukproef"
+                        data-i18n-en="2D Proof"
+                    >2D Drukproef</button>
+                </div>
+                <div class="zone-switcher-bar stage-zone-switch" role="group" aria-label="Print zone switcher">
+                    <button type="button" class="zone-pill-btn active" data-paco-zone="outside_lid">
+                        <span class="zone-dot" data-paco-zone-dot="outside_lid" data-active="true"></span>
+                        <span data-i18n-nl="Buitenkant deksel" data-i18n-en="Outside Lid">Buitenkant deksel</span>
+                    </button>
+                    <button type="button" class="zone-pill-btn" data-paco-zone="inside_lid">
+                        <span class="zone-dot" data-paco-zone-dot="inside_lid" data-active="false"></span>
+                        <span data-i18n-nl="Binnenkant deksel" data-i18n-en="Inside Lid">Binnenkant deksel</span>
+                    </button>
+                </div>
             </div>
 
             <!-- CONFIGURATION SIDEBAR (4 Always-Visible Flat Cards) -->
@@ -760,6 +778,13 @@ const keywords =
                                     <button type="button" class="bg-swatch-btn" data-paco-bg-swatch="#a6aab0" title="Mid Gray (#a6aab0)" style="background:#a6aab0;"></button>
                                     <button type="button" class="bg-swatch-btn" data-paco-bg-swatch="#2b2d31" title="Dark Studio (#2b2d31)" style="background:#2b2d31;"></button>
                                 </div>
+                                <div class="floor-style-bar" role="group" aria-label="3D Floor Style">
+                                    <button type="button" class="floor-style-btn" data-paco-floor-style="studio" data-i18n-nl="Studio" data-i18n-en="Studio">Studio</button>
+                                    <button type="button" class="floor-style-btn active" data-paco-floor-style="grid_2d" data-i18n-nl="2D Grid" data-i18n-en="2D Grid">2D Grid</button>
+                                    <button type="button" class="floor-style-btn" data-paco-floor-style="dots_2d" data-i18n-nl="2D Dots" data-i18n-en="2D Dots">2D Dots</button>
+                                    <button type="button" class="floor-style-btn" data-paco-floor-style="grid_light" data-i18n-nl="Licht Grid" data-i18n-en="Light Grid">Light Grid</button>
+                                    <button type="button" class="floor-style-btn" data-paco-floor-style="grid_dark" data-i18n-nl="Donker Grid" data-i18n-en="Dark Grid">Dark Grid</button>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -865,199 +890,109 @@ const keywords =
                                 <button type="button" class="lighting-preset-btn" role="tab" aria-selected="false" data-paco-mat-tab="proc">Board Warp</button>
                             </div>
 
-                            <div class="lighting-sliders" data-paco-mat-pane="base1">
-                                <label class="lighting-slider-row">
-                                    <span class="ls-meta">
-                                        <span>Amount (Paper Grain)</span>
-                                        <strong id="paco-mat-base-amt-val">1.00</strong>
-                                    </span>
-                                    <input type="range" id="paco-mat-base-amt" min="0" max="1.0" step="0.02" value="1.0" />
-                                </label>
-                                <label class="lighting-slider-row">
-                                    <span class="ls-meta">
-                                        <span>Scale (Cellulose)</span>
-                                        <strong id="paco-mat-base-scale-val">0.75</strong>
-                                    </span>
-                                    <input type="range" id="paco-mat-base-scale" min="0.25" max="3.0" step="0.25" value="0.75" />
-                                </label>
-                                <label class="lighting-slider-row">
-                                    <span class="ls-meta">
-                                        <span>Normal Amount</span>
-                                        <strong id="paco-mat-base-normal-val">0.50</strong>
-                                    </span>
-                                    <input type="range" id="paco-mat-base-normal" min="0" max="1.5" step="0.02" value="0.5" />
-                                </label>
-                                <label class="lighting-slider-row">
-                                    <span class="ls-meta">
-                                        <span>Rough CC · Gamma</span>
-                                        <strong id="paco-mat-base-rgamma-val">1.00</strong>
-                                    </span>
-                                    <input type="range" id="paco-mat-base-rgamma" min="0.3" max="2.5" step="0.02" value="1.0" />
-                                </label>
-                                <label class="lighting-slider-row">
-                                    <span class="ls-meta">
-                                        <span>Rough CC · Lift</span>
-                                        <strong id="paco-mat-base-rlift-val">0.00</strong>
-                                    </span>
-                                    <input type="range" id="paco-mat-base-rlift" min="-0.3" max="0.4" step="0.01" value="0.0" />
-                                </label>
-                                <label class="lighting-slider-row">
-                                    <span class="ls-meta">
-                                        <span>Rough CC · Gain</span>
-                                        <strong id="paco-mat-base-rgain-val">0.90</strong>
-                                    </span>
-                                    <input type="range" id="paco-mat-base-rgain" min="0.1" max="2.0" step="0.02" value="0.9" />
-                                </label>
-                                <label class="lighting-slider-row">
-                                    <span class="ls-meta">
-                                        <span>Color Effect · Amount</span>
-                                        <strong id="paco-mat-base-col-val">0.00</strong>
-                                    </span>
-                                    <input type="range" id="paco-mat-base-col" min="0" max="1.0" step="0.02" value="0.0" />
-                                </label>
-                                <label class="lighting-slider-row">
-                                    <span class="ls-meta">
-                                        <span>Color Effect · Gamma</span>
-                                        <strong id="paco-mat-base-cgamma-val">1.00</strong>
-                                    </span>
-                                    <input type="range" id="paco-mat-base-cgamma" min="0.3" max="2.5" step="0.02" value="1.0" />
-                                </label>
-                            </div>
+                            {MATERIAL_LAYERS.map((layer, idx) => (
+                                <div class="lighting-sliders mat-layer-pane" data-paco-mat-pane={layer.tab} hidden={idx !== 0}>
+                                    <div class="mat-subgroup">
+                                        <span class="mat-subgroup-title">Main</span>
+                                        <label class="lighting-slider-row">
+                                            <span class="ls-meta">
+                                                <span>Amount</span>
+                                                <strong id={`paco-mat-${layer.prefix}-amt-val`}>1.00</strong>
+                                            </span>
+                                            <input type="range" id={`paco-mat-${layer.prefix}-amt`} min="0" max="1.0" step="0.02" value="1.0" />
+                                        </label>
+                                        <label class="lighting-slider-row">
+                                            <span class="ls-meta">
+                                                <span>Scale</span>
+                                                <strong id={`paco-mat-${layer.prefix}-scale-val`}>1.00</strong>
+                                            </span>
+                                            <input type="range" id={`paco-mat-${layer.prefix}-scale`} min={layer.scaleMin} max={layer.scaleMax} step={layer.scaleStep} value="1.0" />
+                                        </label>
+                                        <label class="lighting-slider-row">
+                                            <span class="ls-meta">
+                                                <span>Mask Gamma</span>
+                                                <strong id={`paco-mat-${layer.prefix}-mgamma-val`}>1.00</strong>
+                                            </span>
+                                            <input type="range" id={`paco-mat-${layer.prefix}-mgamma`} min="0.1" max="5.0" step="0.02" value="1.0" />
+                                        </label>
+                                    </div>
 
-                        <div class="lighting-sliders" data-paco-mat-pane="imp1" hidden>
-                            <label class="lighting-slider-row">
-                                <span class="ls-meta">
-                                    <span>Amount (Scratches)</span>
-                                    <strong id="paco-mat-scratch-amt-val">1.00</strong>
-                                </span>
-                                <input type="range" id="paco-mat-scratch-amt" min="0" max="1.0" step="0.02" value="1.0" />
-                            </label>
-                            <label class="lighting-slider-row">
-                                <span class="ls-meta">
-                                    <span>Scratches · Scale</span>
-                                    <strong id="paco-mat-scratch-scale-val">1.00</strong>
-                                </span>
-                                <input type="range" id="paco-mat-scratch-scale" min="0.25" max="3.0" step="0.25" value="1.0" />
-                            </label>
-                            <label class="lighting-slider-row">
-                                <span class="ls-meta">
-                                    <span>Scratches · Bump Amount</span>
-                                    <strong id="paco-mat-scratch-bump-val">-0.35</strong>
-                                </span>
-                                <input type="range" id="paco-mat-scratch-bump" min="-1.0" max="1.0" step="0.02" value="-0.35" />
-                            </label>
-                            <label class="lighting-slider-row">
-                                <span class="ls-meta">
-                                    <span>Scratches · Rough Effect</span>
-                                    <strong id="paco-mat-scratch-rough-val">0.22</strong>
-                                </span>
-                                <input type="range" id="paco-mat-scratch-rough" min="0" max="1.0" step="0.02" value="0.22" />
-                            </label>
-                            <label class="lighting-slider-row">
-                                <span class="ls-meta">
-                                    <span>Color Effect · Amount</span>
-                                    <strong id="paco-mat-scratch-col-val">0.00</strong>
-                                </span>
-                                <input type="range" id="paco-mat-scratch-col" min="0" max="1.0" step="0.02" value="0.0" />
-                            </label>
-                            <label class="lighting-slider-row">
-                                <span class="ls-meta">
-                                    <span>Color Effect · Gamma</span>
-                                    <strong id="paco-mat-scratch-cgamma-val">1.00</strong>
-                                </span>
-                                <input type="range" id="paco-mat-scratch-cgamma" min="0.3" max="2.5" step="0.02" value="1.0" />
-                            </label>
-                        </div>
+                                    <div class="mat-subgroup">
+                                        <span class="mat-subgroup-title">Normal / Bump</span>
+                                        <label class="lighting-slider-row">
+                                            <span class="ls-meta">
+                                                <span>Amount</span>
+                                                <strong id={`paco-mat-${layer.prefix}-bump-val`}>0.00</strong>
+                                            </span>
+                                            <input type="range" id={`paco-mat-${layer.prefix}-bump`} min={layer.bumpMin} max={layer.bumpMax} step="0.02" value="0.0" />
+                                        </label>
+                                    </div>
 
-                        <div class="lighting-sliders" data-paco-mat-pane="imp2" hidden>
-                            <label class="lighting-slider-row">
-                                <span class="ls-meta">
-                                    <span>Amount (Smudges)</span>
-                                    <strong id="paco-mat-smudge-amt-val">1.00</strong>
-                                </span>
-                                <input type="range" id="paco-mat-smudge-amt" min="0" max="1.0" step="0.02" value="1.0" />
-                            </label>
-                            <label class="lighting-slider-row">
-                                <span class="ls-meta">
-                                    <span>Smudges · Scale</span>
-                                    <strong id="paco-mat-smudge-scale-val">0.50</strong>
-                                </span>
-                                <input type="range" id="paco-mat-smudge-scale" min="0.25" max="3.0" step="0.25" value="0.5" />
-                            </label>
-                            <label class="lighting-slider-row">
-                                <span class="ls-meta">
-                                    <span>Color Effect · Amount</span>
-                                    <strong id="paco-mat-smudge-col-val">0.35</strong>
-                                </span>
-                                <input type="range" id="paco-mat-smudge-col" min="0" max="1.0" step="0.02" value="0.35" />
-                            </label>
-                            <label class="lighting-slider-row">
-                                <span class="ls-meta">
-                                    <span>Color Effect · Gamma</span>
-                                    <strong id="paco-mat-smudge-gamma-val">1.10</strong>
-                                </span>
-                                <input type="range" id="paco-mat-smudge-gamma" min="0.3" max="2.5" step="0.02" value="1.1" />
-                            </label>
-                            <label class="lighting-slider-row">
-                                <span class="ls-meta">
-                                    <span>Rough Effect · Amount</span>
-                                    <strong id="paco-mat-smudge-rough-val">0.32</strong>
-                                </span>
-                                <input type="range" id="paco-mat-smudge-rough" min="0" max="1.0" step="0.02" value="0.32" />
-                            </label>
-                        </div>
+                                    <div class="mat-subgroup">
+                                        <span class="mat-subgroup-title">Roughness</span>
+                                        <label class="lighting-slider-row">
+                                            <span class="ls-meta">
+                                                <span>Amount</span>
+                                                <strong id={`paco-mat-${layer.prefix}-rough-val`}>0.00</strong>
+                                            </span>
+                                            <input type="range" id={`paco-mat-${layer.prefix}-rough`} min="0" max="1.0" step="0.02" value="0.0" />
+                                        </label>
+                                        <label class="lighting-slider-row">
+                                            <span class="ls-meta">
+                                                <span>Gamma</span>
+                                                <strong id={`paco-mat-${layer.prefix}-rgamma-val`}>1.00</strong>
+                                            </span>
+                                            <input type="range" id={`paco-mat-${layer.prefix}-rgamma`} min="0.1" max="5.0" step="0.02" value="1.0" />
+                                        </label>
+                                        <label class="lighting-slider-row">
+                                            <span class="ls-meta">
+                                                <span>Gain</span>
+                                                <strong id={`paco-mat-${layer.prefix}-rgain-val`}>1.00</strong>
+                                            </span>
+                                            <input type="range" id={`paco-mat-${layer.prefix}-rgain`} min="0" max="2.0" step="0.02" value="1.0" />
+                                        </label>
+                                        <label class="lighting-slider-row">
+                                            <span class="ls-meta">
+                                                <span>Lift</span>
+                                                <strong id={`paco-mat-${layer.prefix}-rlift-val`}>0.00</strong>
+                                            </span>
+                                            <input type="range" id={`paco-mat-${layer.prefix}-rlift`} min="-0.5" max="0.5" step="0.01" value="0.0" />
+                                        </label>
+                                    </div>
 
-                        <div class="lighting-sliders" data-paco-mat-pane="proc" hidden>
-                            <label class="lighting-slider-row">
-                                <span class="ls-meta">
-                                    <span>Amount (Board Warp)</span>
-                                    <strong id="paco-mat-proc-amt-val">1.00</strong>
-                                </span>
-                                <input type="range" id="paco-mat-proc-amt" min="0" max="1.0" step="0.02" value="1.0" />
-                            </label>
-                            <label class="lighting-slider-row">
-                                <span class="ls-meta">
-                                    <span>Board Warp · Scale</span>
-                                    <strong id="paco-mat-proc-scale-val">0.75</strong>
-                                </span>
-                                <input type="range" id="paco-mat-proc-scale" min="0.25" max="3.0" step="0.25" value="0.75" />
-                            </label>
-                            <label class="lighting-slider-row">
-                                <span class="ls-meta">
-                                    <span>Board Warp · Gamma</span>
-                                    <strong id="paco-mat-proc-gamma-val">1.50</strong>
-                                </span>
-                                <input type="range" id="paco-mat-proc-gamma" min="0.3" max="3.0" step="0.05" value="1.5" />
-                            </label>
-                            <label class="lighting-slider-row">
-                                <span class="ls-meta">
-                                    <span>Board Warp · Normal / Bump</span>
-                                    <strong id="paco-mat-proc-bump-val">0.12</strong>
-                                </span>
-                                <input type="range" id="paco-mat-proc-bump" min="-1.5" max="1.5" step="0.02" value="0.12" />
-                            </label>
-                            <label class="lighting-slider-row">
-                                <span class="ls-meta">
-                                    <span>Rough Effect · Amount</span>
-                                    <strong id="paco-mat-proc-rough-val">0.00</strong>
-                                </span>
-                                <input type="range" id="paco-mat-proc-rough" min="0" max="1.0" step="0.02" value="0.0" />
-                            </label>
-                            <label class="lighting-slider-row">
-                                <span class="ls-meta">
-                                    <span>Color Effect · Amount</span>
-                                    <strong id="paco-mat-proc-col-val">0.00</strong>
-                                </span>
-                                <input type="range" id="paco-mat-proc-col" min="0" max="1.0" step="0.02" value="0.0" />
-                            </label>
-                            <label class="lighting-slider-row">
-                                <span class="ls-meta">
-                                    <span>Color Effect · Gamma</span>
-                                    <strong id="paco-mat-proc-cgamma-val">1.00</strong>
-                                </span>
-                                <input type="range" id="paco-mat-proc-cgamma" min="0.3" max="2.5" step="0.02" value="1.0" />
-                            </label>
-                        </div>
+                                    <div class="mat-subgroup">
+                                        <span class="mat-subgroup-title">Color</span>
+                                        <label class="lighting-slider-row">
+                                            <span class="ls-meta">
+                                                <span>Amount</span>
+                                                <strong id={`paco-mat-${layer.prefix}-col-val`}>0.00</strong>
+                                            </span>
+                                            <input type="range" id={`paco-mat-${layer.prefix}-col`} min="0" max="1.0" step="0.02" value="0.0" />
+                                        </label>
+                                        <label class="lighting-slider-row">
+                                            <span class="ls-meta">
+                                                <span>Gamma</span>
+                                                <strong id={`paco-mat-${layer.prefix}-cgamma-val`}>1.00</strong>
+                                            </span>
+                                            <input type="range" id={`paco-mat-${layer.prefix}-cgamma`} min="0.1" max="5.0" step="0.02" value="1.0" />
+                                        </label>
+                                        <label class="lighting-slider-row">
+                                            <span class="ls-meta">
+                                                <span>Gain</span>
+                                                <strong id={`paco-mat-${layer.prefix}-cgain-val`}>1.00</strong>
+                                            </span>
+                                            <input type="range" id={`paco-mat-${layer.prefix}-cgain`} min="0" max="2.0" step="0.02" value="1.0" />
+                                        </label>
+                                        <label class="lighting-slider-row">
+                                            <span class="ls-meta">
+                                                <span>Lift</span>
+                                                <strong id={`paco-mat-${layer.prefix}-clift-val`}>0.00</strong>
+                                            </span>
+                                            <input type="range" id={`paco-mat-${layer.prefix}-clift`} min="-0.5" max="0.5" step="0.01" value="0.0" />
+                                        </label>
+                                    </div>
+                                </div>
+                            ))}
                         </div>
                     </div>
 
@@ -1232,19 +1167,7 @@ const keywords =
                     <!-- Floating Top Overlay INSIDE 2D Frame -->
                     <div class="proof-top-overlay">
                         <div class="proof-top-bar">
-                            <div class="proof-top-left">
-                                <div class="zone-switcher-bar" role="group" aria-label="Print zone switcher">
-                                    <button type="button" class="zone-pill-btn active" data-paco-zone="outside_lid">
-                                        <span class="zone-dot" data-paco-zone-dot="outside_lid" data-active="true"></span>
-                                        <span data-i18n-nl="Buitenkant deksel" data-i18n-en="Outside Lid">Buitenkant deksel</span>
-                                    </button>
-                                    <button type="button" class="zone-pill-btn" data-paco-zone="inside_lid">
-                                        <span class="zone-dot" data-paco-zone-dot="inside_lid" data-active="false"></span>
-                                        <span data-i18n-nl="Binnenkant deksel" data-i18n-en="Inside Lid">Binnenkant deksel</span>
-                                    </button>
-                                </div>
-                            </div>
-                            <div class="dims-toggle-group" style="display:flex;gap:0.4rem;align-items:center;">
+                            <div class="dims-toggle-group" style="display:flex;gap:0.4rem;align-items:center;margin-left:auto;">
                                 <label class="dims-toggle-pill" for="paco-toggle-margins">
                                     <input type="checkbox" id="paco-toggle-margins" checked />
                                     <span
@@ -1295,6 +1218,10 @@ const keywords =
                                     <span>W (mm)</span>
                                     <input type="number" step="0.5" min="15" id="paco-input-w" value="110" />
                                 </label>
+                                <label class="numeric-field">
+                                    <span>H (mm)</span>
+                                    <input type="number" step="0.5" min="5" id="paco-input-h" value="58.7" />
+                                </label>
                             </div>
                             <div class="proof-rot-row">
                                 <label class="numeric-field numeric-field--inline">
@@ -1319,9 +1246,16 @@ const keywords =
                                     type="button"
                                     class="small-btn accent"
                                     id="paco-fit-safe"
-                                    data-i18n-nl="Max. Veilig"
-                                    data-i18n-en="Fit Max Safe"
-                                >Max. Veilig</button>
+                                    data-i18n-nl="Max Veilig"
+                                    data-i18n-en="Max Safe"
+                                >Max Veilig</button>
+                                <button
+                                    type="button"
+                                    class="small-btn"
+                                    id="paco-fit-edge"
+                                    data-i18n-nl="Max Rand"
+                                    data-i18n-en="Max Edge"
+                                >Max Rand</button>
                             </div>
                         </div>
                     </div>
@@ -1708,9 +1642,11 @@ const keywords =
         justify-content: space-between;
         align-items: center;
         gap: 0.75rem;
+        min-height: 48px;
         padding-bottom: 0.55rem;
         margin-bottom: 0.65rem;
         border-bottom: 1px solid var(--paco-border);
+        box-sizing: border-box;
 
         .paco-brand-row {
             display: flex;
@@ -1861,6 +1797,10 @@ const keywords =
     }
 
     .paco-cta-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        line-height: 1.2;
         background: var(--paco-cta-bg);
         color: var(--paco-cta-fg);
         border: 1px solid var(--paco-cta-bg);
@@ -2950,6 +2890,31 @@ const keywords =
                 font-family: var(--paco-mono);
                 font-size: 0.69rem;
                 color: var(--paco-blue);
+                cursor: text;
+                padding: 0.06rem 0.28rem;
+                border-radius: 3px;
+                border: 1px solid transparent;
+                transition: background 0.12s ease, border-color 0.12s ease;
+
+                &:hover {
+                    background: var(--paco-blue-soft);
+                    border-color: rgba(49, 129, 198, 0.35);
+                }
+            }
+
+            :global(.ls-inline-num-input) {
+                width: 64px;
+                font-family: var(--paco-mono);
+                font-size: 0.69rem;
+                font-weight: 700;
+                color: var(--paco-ink);
+                background: #ffffff;
+                border: 1px solid var(--paco-blue);
+                border-radius: 3px;
+                padding: 0.06rem 0.28rem;
+                text-align: right;
+                outline: none;
+                box-shadow: 0 0 0 2px rgba(49, 129, 198, 0.18);
             }
         }
 
@@ -2981,6 +2946,31 @@ const keywords =
                 font-family: var(--paco-mono);
                 font-size: 0.69rem;
                 color: var(--paco-blue);
+                cursor: text;
+                padding: 0.06rem 0.28rem;
+                border-radius: 3px;
+                border: 1px solid transparent;
+                transition: background 0.12s ease, border-color 0.12s ease;
+
+                &:hover {
+                    background: var(--paco-blue-soft);
+                    border-color: rgba(49, 129, 198, 0.35);
+                }
+            }
+
+            :global(.ls-inline-num-input) {
+                width: 64px;
+                font-family: var(--paco-mono);
+                font-size: 0.69rem;
+                font-weight: 700;
+                color: var(--paco-ink);
+                background: #ffffff;
+                border: 1px solid var(--paco-blue);
+                border-radius: 3px;
+                padding: 0.06rem 0.28rem;
+                text-align: right;
+                outline: none;
+                box-shadow: 0 0 0 2px rgba(49, 129, 198, 0.18);
             }
         }
     }
@@ -3428,17 +3418,20 @@ const keywords =
     }
 
     .proof-selection-bar {
+        position: absolute;
+        top: 0;
+        left: 0;
         display: flex;
         flex-direction: column;
-        gap: 0.48rem;
-        width: 276px;
+        gap: 0.58rem;
+        width: 332px;
         max-width: calc(100% - 1rem);
         align-self: flex-start;
         background: rgba(255, 255, 255, 0.95);
         backdrop-filter: blur(10px);
         border: 1px solid var(--paco-active-border);
         border-radius: var(--paco-r-ctrl);
-        padding: 0.56rem 0.68rem;
+        padding: 0.68rem 0.82rem;
         box-sizing: border-box;
         box-shadow: 0 4px 14px rgba(0, 6, 26, 0.08);
 
@@ -3449,7 +3442,7 @@ const keywords =
         .proof-scale-block {
             display: flex;
             flex-direction: column;
-            gap: 0.35rem;
+            gap: 0.42rem;
 
             .proof-scale-head {
                 display: flex;
@@ -3459,15 +3452,19 @@ const keywords =
             }
 
             label {
-                font-size: 0.82rem;
+                font-size: 0.96rem;
                 font-weight: 700;
                 color: var(--paco-ink);
                 white-space: nowrap;
             }
 
+            .mono-readout {
+                font-size: 0.86rem;
+            }
+
             input[type='range'] {
                 width: 100%;
-                height: 6px;
+                height: 7px;
                 accent-color: var(--paco-blue);
                 cursor: pointer;
             }
@@ -3475,9 +3472,9 @@ const keywords =
 
         .proof-numeric-grid {
             display: grid;
-            grid-template-columns: repeat(3, minmax(0, 1fr));
-            gap: 0.42rem;
-            padding-top: 0.45rem;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 0.5rem;
+            padding-top: 0.52rem;
             border-top: 1px solid var(--paco-border);
         }
 
@@ -3485,38 +3482,39 @@ const keywords =
             display: flex;
             align-items: center;
             justify-content: space-between;
-            gap: 0.45rem;
+            gap: 0.5rem;
         }
 
         .proof-toolbar__buttons {
             display: grid;
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 0.4rem;
-            padding-top: 0.45rem;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 0.42rem;
+            padding-top: 0.52rem;
             border-top: 1px solid var(--paco-border);
 
             .small-btn {
-                font-size: 0.82rem;
-                padding: 0.38rem 0.6rem;
+                font-size: 0.86rem;
+                padding: 0.44rem 0.38rem;
                 text-align: center;
+                white-space: nowrap;
             }
         }
 
         .numeric-field {
             display: flex;
             flex-direction: column;
-            gap: 0.18rem;
-            font-size: 0.74rem;
+            gap: 0.22rem;
+            font-size: 0.85rem;
             font-weight: 700;
             color: var(--paco-muted);
 
             &.numeric-field--inline {
                 flex-direction: row;
                 align-items: center;
-                gap: 0.38rem;
+                gap: 0.42rem;
 
                 input[type='number'] {
-                    width: 62px;
+                    width: 72px;
                 }
             }
 
@@ -3541,9 +3539,9 @@ const keywords =
                     margin: 0;
                 }
                 font-family: var(--paco-mono);
-                font-size: 0.84rem;
+                font-size: 0.96rem;
                 font-weight: 700;
-                padding: 0.28rem 0.4rem;
+                padding: 0.34rem 0.48rem;
                 text-align: right;
 
                 &:focus {
@@ -4247,6 +4245,31 @@ const keywords =
                 font-family: var(--paco-mono);
                 font-size: 0.69rem;
                 color: var(--paco-blue);
+                cursor: text;
+                padding: 0.06rem 0.28rem;
+                border-radius: 3px;
+                border: 1px solid transparent;
+                transition: background 0.12s ease, border-color 0.12s ease;
+
+                &:hover {
+                    background: var(--paco-blue-soft);
+                    border-color: rgba(49, 129, 198, 0.35);
+                }
+            }
+
+            :global(.ls-inline-num-input) {
+                width: 64px;
+                font-family: var(--paco-mono);
+                font-size: 0.69rem;
+                font-weight: 700;
+                color: var(--paco-ink);
+                background: #ffffff;
+                border: 1px solid var(--paco-blue);
+                border-radius: 3px;
+                padding: 0.06rem 0.28rem;
+                text-align: right;
+                outline: none;
+                box-shadow: 0 0 0 2px rgba(49, 129, 198, 0.18);
             }
         }
     }
@@ -4383,27 +4406,10 @@ const keywords =
     }
 
     .paco-review-eyebrow[hidden],
-    .review-spec-strip[hidden],
     .paco-review-download-btn[hidden],
     .pip-card-overlay[hidden],
     .mode-toggle-btn[hidden] {
         display: none;
-    }
-
-    .review-spec-strip {
-        margin-top: 0.35rem;
-        display: inline-flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 0.35rem;
-        font-family: var(--paco-mono);
-        font-size: 0.76rem;
-        font-weight: 700;
-        color: var(--paco-ink);
-        background: var(--paco-panel);
-        border: 1px solid var(--paco-border);
-        border-radius: var(--paco-r-tag);
-        padding: 0.28rem 0.65rem;
     }
 
     .header-preset-wrap {
@@ -4506,14 +4512,81 @@ const keywords =
         display: none;
     }
 
-    /* CENTERED 3D / 2D STAGE SWITCHER (visible in BOTH Editor & Client Review modes) */
-    .review-center-switch {
-        display: inline-flex;
+    .mat-layer-pane {
+        gap: 0.45rem;
+    }
+
+    .mat-subgroup {
+        display: flex;
+        flex-direction: column;
+        gap: 0.34rem;
+        padding: 0.42rem 0.5rem 0.48rem;
+        background: var(--paco-panel-soft);
+        border: 1px solid var(--paco-border);
+        border-radius: var(--paco-r-sm);
+    }
+
+    .mat-subgroup-title {
+        font-family: var(--paco-mono);
+        font-size: 0.62rem;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--paco-muted);
+        padding-bottom: 0.14rem;
+        border-bottom: 1px solid var(--paco-border);
+    }
+
+    .floor-style-bar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.25rem;
+        margin-top: 0.35rem;
+    }
+
+    .floor-style-btn {
+        background: var(--paco-panel-soft);
+        border: 1px solid var(--paco-border);
+        border-radius: var(--paco-r-sm);
+        color: var(--paco-body);
+        font-size: 0.68rem;
+        font-weight: 700;
+        padding: 0.22rem 0.46rem;
+        cursor: pointer;
+        transition: all 0.14s ease;
+
+        &:hover {
+            border-color: var(--paco-blue);
+            color: var(--paco-blue);
+        }
+
+        &.active {
+            background: var(--paco-blue);
+            border-color: var(--paco-blue);
+            color: #ffffff;
+        }
+    }
+
+    /* CENTERED 3D / 2D STAGE SWITCHER + 2D ZONE SWITCHER STACK */
+    .stage-center-stack {
         position: absolute;
         top: 0.9rem;
         left: calc(320px + 1rem + (100% - 320px - 1rem) / 2);
         transform: translateX(-50%);
         z-index: 30;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.45rem;
+        pointer-events: none;
+
+        & > * {
+            pointer-events: auto;
+        }
+    }
+
+    .review-center-switch {
+        display: inline-flex;
         background: rgba(255, 255, 255, 0.96);
         border: 1px solid var(--paco-border-strong);
         border-radius: var(--paco-r-ctrl);
@@ -4563,10 +4636,6 @@ const keywords =
         }
 
         .paco-review-eyebrow {
-            display: none !important;
-        }
-
-        .review-spec-strip {
             display: none !important;
         }
 
@@ -4695,12 +4764,15 @@ const keywords =
             text-align: right;
         }
 
-        .review-center-switch {
+        .stage-center-stack {
             left: calc(300px + 1rem + (100% - 300px - 1rem) / 2);
         }
     }
 
     .paco-studio[data-hero='3d'] {
+        .stage-zone-switch {
+            display: none !important;
+        }
         .paco-viewport-panel {
             position: relative;
             top: 0;
@@ -4774,7 +4846,7 @@ const keywords =
                 height: 70vh;
                 min-height: 440px;
             }
-            .review-center-switch {
+            .stage-center-stack {
                 left: 50%;
             }
         }
@@ -4785,7 +4857,7 @@ const keywords =
                 min-height: 0;
                 max-height: none;
             }
-            .review-center-switch {
+            .stage-center-stack {
                 left: 50%;
             }
         }

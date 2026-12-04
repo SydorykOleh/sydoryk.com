@@ -748,14 +748,14 @@ export class DrukproefCanvas2D {
         const isCompactPip = this.pipMode || w < 380 || h < 320;
         const topPad = isCompactPip
             ? 12
-            : Math.max(76, Math.round(h * 0.095));
-        const bottomPad = isCompactPip ? 12 : Math.max(62, Math.round(h * 0.09));
+            : Math.max(122, Math.round(h * 0.125));
+        const bottomPad = isCompactPip ? 12 : Math.max(66, Math.round(h * 0.09));
         const rightPad = isCompactPip ? 12 : Math.max(22, Math.round(w * 0.035));
-        // Keep the 2D box cleanly clear of the top-left 276px placement panel in Editor mode
+        // Keep the 2D box cleanly clear of the top-left 332px placement panel in Editor mode
         const leftPad = isCompactPip
             ? 12
             : !this.readOnly && w >= 760
-              ? Math.min(296, Math.round(w * 0.28))
+              ? Math.min(352, Math.round(w * 0.32))
               : rightPad;
 
         const viewRect = {
@@ -772,9 +772,11 @@ export class DrukproefCanvas2D {
         const dimReserveLeft = Math.round(scaleRefW * 0.068);
         const availW = Math.max(80, viewRect.w - dimReserveLeft - dimReserveRight);
         const availH = Math.max(80, viewRect.h - dimReserveTop - dimReserveBottom);
+        // Reserve symmetric flap clearance above & below so the main lid stays dead-centered
+        // vertically (both on grid origin and when toggling Outside <-> Inside Lid)
         const sharedPxPerMm = Math.min(
             availW / product.widthMm,
-            availH / (product.depthMm + product.flapDropMm)
+            availH / (product.depthMm + product.flapDropMm * 2)
         );
 
         ctx.save();
@@ -1178,12 +1180,21 @@ export class DrukproefCanvas2D {
         const contentAreaX = rect.x + dimReserveLeft;
         const contentAreaY = rect.y + labelReserveTop + dimReserveTop;
         const lidX = contentAreaX + (availW - lidPxW) / 2;
-        const startY = contentAreaY + (availH - totalPxH) / 2;
 
-        // For Outside Lid: Lid is on top, magnetic Klep folds below front edge.
-        // For Inside Lid: Hinge crease is at bottom, Klep extends at the top edge.
-        const lidY = isOutside ? startY : startY + flapPxH;
-        const flapY = isOutside ? lidY + lidPxH : startY;
+        // In live workspace, center vertically on the MAIN LID (matching 3D world origin & preventing
+        // vertical jump when flipping Outside <-> Inside). In PDF export, center the full lid + flap.
+        let lidY: number;
+        let flapY: number;
+        let startY: number;
+        if (!isExport) {
+            lidY = contentAreaY + (availH - lidPxH) / 2;
+            flapY = isOutside ? lidY + lidPxH : lidY - flapPxH;
+            startY = Math.min(lidY, flapY);
+        } else {
+            startY = contentAreaY + (availH - totalPxH) / 2;
+            lidY = isOutside ? startY : startY + flapPxH;
+            flapY = isOutside ? lidY + lidPxH : startY;
+        }
 
         if (!isExport) {
             this.lidRect = { x: lidX, y: lidY, w: lidPxW, h: lidPxH, pxPerMm };

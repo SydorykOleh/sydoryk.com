@@ -3,13 +3,24 @@ import {
     clamp,
     float,
     lights,
+    materialColor,
+    materialNormal,
+    materialRoughness,
+    max,
     mix,
     mrt,
+    mx_fractal_noise_float,
     normalViewGeometry,
+    normalize,
     output,
     pass,
+    pow,
+    smoothstep,
+    TBNViewMatrix,
     uniform,
+    uv,
     vec2,
+    vec3,
     vec4,
 } from 'three/tsl';
 import { ao } from 'three/examples/jsm/tsl/display/GTAONode.js';
@@ -123,6 +134,8 @@ export interface LoadProgressState {
 
 export type LightingPresetId = 'ecommerce' | 'editorial' | 'foil' | 'daylight';
 
+export type FloorStyle = 'studio' | 'grid_2d' | 'dots_2d' | 'grid_light' | 'grid_dark';
+
 export interface LightingSettings {
     preset: LightingPresetId;
     keyAngleDeg: number;
@@ -135,6 +148,7 @@ export interface LightingSettings {
     shadowOpacity: number;
     aoStrength: number;
     backdropHex: string;
+    floorStyle?: FloorStyle;
     edgeBevelStrength: number;
     edgeBevelRadiusMm: number;
 }
@@ -175,7 +189,8 @@ export const LIGHTING_PRESETS: Record<LightingPresetId, LightingPresetSpec> = {
             shadowSoftness: 3.4,
             shadowOpacity: 0.55,
             aoStrength: 1.0,
-            backdropHex: '#d4d6d9',
+            backdropHex: '#ecf2f9',
+            floorStyle: 'grid_2d',
             edgeBevelStrength: 0.45,
             edgeBevelRadiusMm: 0.8,
         },
@@ -384,6 +399,120 @@ function createStudioEnvironmentScene(): THREE.Scene {
     envScene.add(foilHighlightCard);
 
     return envScene;
+}
+
+const FLOOR_STYLE_BG: Record<Exclude<FloorStyle, 'studio'>, string> = {
+    grid_2d: '#ecf2f9',
+    dots_2d: '#ecf2f9',
+    grid_light: '#e6e8ec',
+    grid_dark: '#23262d',
+};
+
+/**
+ * Generates a razor-sharp 1024x1024 tileable 50x50 mm drafting floor texture
+ * (10 mm minor / 50 mm major lines + intersection dots) matching the 2D canvas 1:1.
+ * Tiled at 104 repeats across the 5.2 m diameter floor disc -> 5.2m / 104 = 50mm exact!
+ */
+function createFloorGridTexture(
+    style: Exclude<FloorStyle, 'studio'>,
+    maxAnisotropy: number
+): THREE.CanvasTexture {
+    const size = 1024;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d')!;
+
+    const palette =
+        style === 'grid_2d' || style === 'dots_2d'
+            ? {
+                  bg: '#ECF2F9',
+                  minorLine: 'rgba(71, 92, 122, 0.08)',
+                  majorLine: 'rgba(71, 92, 122, 0.17)',
+                  minorDot: 'rgba(71, 92, 122, 0.20)',
+                  majorDot: 'rgba(71, 92, 122, 0.34)',
+              }
+            : style === 'grid_light'
+              ? {
+                    bg: '#E6E8EC',
+                    minorLine: 'rgba(15, 23, 42, 0.11)',
+                    majorLine: 'rgba(15, 23, 42, 0.24)',
+                    minorDot: 'rgba(15, 23, 42, 0.30)',
+                    majorDot: 'rgba(15, 23, 42, 0.48)',
+                }
+              : {
+                    bg: '#23262D',
+                    minorLine: 'rgba(148, 163, 184, 0.14)',
+                    majorLine: 'rgba(148, 163, 184, 0.30)',
+                    minorDot: 'rgba(148, 163, 184, 0.36)',
+                    majorDot: 'rgba(148, 163, 184, 0.58)',
+                };
+
+    ctx.fillStyle = palette.bg;
+    ctx.fillRect(0, 0, size, size);
+
+    const step = size / 5; // 5 x 10mm = 50mm major cell
+    const drawLines = style !== 'dots_2d';
+
+    if (drawLines) {
+        // Minor 10mm lines
+        ctx.strokeStyle = palette.minorLine;
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        for (let i = 1; i < 5; i++) {
+            const p = i * step;
+            ctx.moveTo(p, 0);
+            ctx.lineTo(p, size);
+            ctx.moveTo(0, p);
+            ctx.lineTo(size, p);
+        }
+        ctx.stroke();
+
+        // Major 50mm border lines (drawn symmetrically on both edges for seamless wrapping)
+        ctx.strokeStyle = palette.majorLine;
+        ctx.lineWidth = 10;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(size, 0);
+        ctx.moveTo(0, size);
+        ctx.lineTo(size, size);
+        ctx.moveTo(0, 0);
+        ctx.lineTo(0, size);
+        ctx.moveTo(size, 0);
+        ctx.lineTo(size, size);
+        ctx.stroke();
+    }
+
+    // Crisp drafting intersection dots (10mm minor & 50mm major)
+    for (let ix = 0; ix < 5; ix++) {
+        for (let iy = 0; iy < 5; iy++) {
+            const isMajor = ix === 0 && iy === 0;
+            const r = isMajor ? 14.5 : 8.5;
+            ctx.fillStyle = isMajor ? palette.majorDot : palette.minorDot;
+            const px = ix * step;
+            const py = iy * step;
+            // Draw wrapped at edges when ix===0 or iy===0 so dots never clip at tile boundary
+            const xs = ix === 0 ? [0, size] : [px];
+            const ys = iy === 0 ? [0, size] : [py];
+            for (const cx of xs) {
+                for (const cy of ys) {
+                    ctx.beginPath();
+                    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+        }
+    }
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(560, 560); // 28.0 m disc diameter / 560 = 0.05 m (50 mm exact)
+    tex.generateMipmaps = true;
+    tex.anisotropy = Math.min(16, maxAnisotropy);
+    tex.needsUpdate = true;
+    return tex;
 }
 
 /**
@@ -595,6 +724,7 @@ export class Viewport3D {
     private fillLight: THREE.DirectionalLight | null = null;
     private rimLight: THREE.DirectionalLight | null = null;
     private floorMat: THREE.MeshBasicMaterial | null = null;
+    private floorGridTextures = new Map<Exclude<FloorStyle, 'studio'>, THREE.CanvasTexture>();
     private contactShadowMat: THREE.MeshBasicMaterial | null = null;
     private shadowPlaneMat: THREE.ShadowMaterial | null = null;
 
@@ -614,6 +744,18 @@ export class Viewport3D {
     private uGtaoMix = uniform(0.72);
     private uGrainStrength = uniform(0.0);
     private uCaStrength = uniform(0.0);
+    // GPU zero-tiling procedural Board Warp uniforms (evaluated in rest-frame meters)
+    private uProcFreq = uniform(100.0);
+    private uProcMaskGamma = uniform(3.0);
+    private uProcBump = uniform(0.013);
+    private uProcRoughAmt = uniform(0.0);
+    private uProcRoughGamma = uniform(1.0);
+    private uProcRoughGain = uniform(1.0);
+    private uProcRoughLift = uniform(0.0);
+    private uProcColorAmt = uniform(0.5);
+    private uProcColorGamma = uniform(0.3);
+    private uProcColorGain = uniform(1.0);
+    private uProcColorLift = uniform(0.0);
 
     private boxRoot: THREE.Group = new THREE.Group();
     private currentRigRoot: THREE.Group | null = null;
@@ -729,7 +871,7 @@ export class Viewport3D {
         this.scene.add(this.rimLight);
 
         // 1. Opaque depth-writing studio cyclorama floor disc (enables real per-pixel GTAO on the ground!)
-        const floorGeo = new THREE.CircleGeometry(2.6, 64);
+        const floorGeo = new THREE.CircleGeometry(14.0, 64);
         this.floorMat = new THREE.MeshBasicMaterial({
             color: new THREE.Color('#e2e4e7'),
             transparent: false,
@@ -746,6 +888,7 @@ export class Viewport3D {
             map: createContactShadowTexture(),
             transparent: true,
             depthWrite: false,
+            fog: false,
             opacity: 0.34,
         });
         this.contactShadowMesh = new THREE.Mesh(contactGeo, this.contactShadowMat);
@@ -759,6 +902,7 @@ export class Viewport3D {
             opacity: 0.28,
             depthWrite: false,
             transparent: true,
+            fog: false,
         });
         if (this.keyLight) {
             // WebGPU path: restrict floor shadow catcher strictly to keyLight (rimLight shadows stay product-only)
@@ -832,24 +976,44 @@ export class Viewport3D {
         const spec = LIGHTING_PRESETS[this.lighting.preset] || LIGHTING_PRESETS.ecommerce;
         const l = this.lighting;
 
-        const bgHex = l.backdropHex || spec.bgHex;
+        const floorStyle: FloorStyle = l.floorStyle || 'grid_2d';
+        const isGridFloor = floorStyle !== 'studio';
+        const bgHex = isGridFloor ? FLOOR_STYLE_BG[floorStyle] : l.backdropHex || spec.bgHex;
         if (this.scene.background && typeof this.scene.background.set === 'function') {
             this.scene.background.set(bgHex);
         } else {
             this.scene.background = new THREE.Color(bgHex);
         }
-        // Seamless studio cyclorama fog dissolves the opaque GTAO floor disc smoothly into the backdrop
+        // Seamless studio cyclorama fog dissolves the outer horizon of the 12m floor disc smoothly
+        // without fading the box, shadows, or grid near the product when zoomed out
         if (this.scene.fog && (this.scene.fog as any).color) {
             (this.scene.fog as any).color.set(bgHex);
         } else {
-            this.scene.fog = new THREE.Fog(bgHex, 1.35, 2.55);
+            this.scene.fog = new THREE.Fog(bgHex, 2.8, 7.5);
         }
 
         if (this.floorMat) {
-            if (bgHex.toLowerCase() === spec.bgHex.toLowerCase()) {
-                this.floorMat.color.set(spec.floorTintHex);
+            if (isGridFloor) {
+                let gridTex = this.floorGridTextures.get(floorStyle);
+                if (!gridTex) {
+                    gridTex = createFloorGridTexture(floorStyle, this.getMaxAnisotropy());
+                    this.floorGridTextures.set(floorStyle, gridTex);
+                }
+                if (this.floorMat.map !== gridTex) {
+                    this.floorMat.map = gridTex;
+                    this.floorMat.needsUpdate = true;
+                }
+                this.floorMat.color.set('#ffffff');
             } else {
-                this.floorMat.color.copy(computeFloorTintFromBackdrop(bgHex));
+                if (this.floorMat.map !== null) {
+                    this.floorMat.map = null;
+                    this.floorMat.needsUpdate = true;
+                }
+                if (bgHex.toLowerCase() === spec.bgHex.toLowerCase()) {
+                    this.floorMat.color.set(spec.floorTintHex);
+                } else {
+                    this.floorMat.color.copy(computeFloorTintFromBackdrop(bgHex));
+                }
             }
         }
 
@@ -1280,6 +1444,16 @@ export class Viewport3D {
             return this.getMaterialSettings();
         }
 
+        // 1b. Instant 0.01ms GPU uniform fast-path for procedural Board Warp (zero tiling, zero CPU rebuild)
+        const procOnly = keys.length > 0 && keys.every((k) => k.startsWith('proc'));
+        if (procOnly) {
+            const t0 = performance.now();
+            this.syncProcWarpUniforms();
+            this.recordPerfOp('Board Warp (GPU)', performance.now() - t0);
+            this.requestRender(2);
+            return this.getMaterialSettings();
+        }
+
         // 2. Debounced path for Deboss Edge Blur (regenerates blurred height canvas + Web Worker 2K)
         if (partial.debossBlurPx !== undefined && partial.debossBlurPx !== prevBlur) {
             this.cancelPendingMaterialWork();
@@ -1337,10 +1511,208 @@ export class Viewport3D {
         return this.getMaterialSettings();
     }
 
+    private syncProcWarpUniforms(): void {
+        const s = this.materialSettings;
+        const procAmt = Math.max(0, Math.min(1, s.procAmount));
+        // Inverted scale: higher procScale = larger waves; 5x finer base frequency (cycles per meter, zero tiling)
+        this.uProcFreq.value = 50.0 / Math.max(0.05, s.procScale);
+        this.uProcMaskGamma.value = Math.max(0.05, s.procMaskGamma ?? 1.0);
+        this.uProcBump.value = s.procBumpAmount * procAmt * 0.65;
+        this.uProcRoughAmt.value = Math.max(0, Math.min(1, s.procRoughAmount * procAmt));
+        this.uProcRoughGamma.value = Math.max(0.05, s.procRoughGamma ?? 1.0);
+        this.uProcRoughGain.value = s.procRoughGain ?? 1.0;
+        this.uProcRoughLift.value = s.procRoughLift ?? 0.0;
+        this.uProcColorAmt.value = Math.max(0, Math.min(1, s.procColorAmount * procAmt));
+        this.uProcColorGamma.value = Math.max(0.05, s.procColorGamma ?? 1.0);
+        this.uProcColorGain.value = s.procColorGain ?? 1.0;
+        this.uProcColorLift.value = s.procColorLift ?? 0.0;
+    }
+
+    /**
+     * Creates the shared Box Substrate material with zero-tiling GPU procedural Board Warp
+     * evaluated directly in continuous rest-frame meters (WebGPU TSL + WebGL2 fallback).
+     */
+    private createSubstrateMaterial(
+        params: THREE.MeshPhysicalMaterialParameters
+    ): THREE.MeshPhysicalMaterial {
+        this.syncProcWarpUniforms();
+
+        if (this.renderer?.isWebGPURenderer) {
+            const mat = new THREE.MeshPhysicalNodeMaterial({ ...params, fog: false });
+            const restUv = uv(0); // TEXCOORD_0 on baseSubstrateMat is locked primvars:rest in exact meters
+            const p = restUv.mul(this.uProcFreq);
+            const eps = float(0.04);
+            const n0 = clamp(
+                mx_fractal_noise_float(vec3(p.x, p.y, 0.0), 3, 2.0, 0.5).mul(0.65).add(0.5),
+                0.001,
+                1.0
+            );
+            const nx = clamp(
+                mx_fractal_noise_float(vec3(p.x.add(eps), p.y, 0.0), 3, 2.0, 0.5).mul(0.65).add(0.5),
+                0.001,
+                1.0
+            );
+            const ny = clamp(
+                mx_fractal_noise_float(vec3(p.x, p.y.add(eps), 0.0), 3, 2.0, 0.5).mul(0.65).add(0.5),
+                0.001,
+                1.0
+            );
+            const invMaskG = float(1.0).div(this.uProcMaskGamma);
+            const h0 = pow(n0, invMaskG);
+            const dhx = pow(nx, invMaskG).sub(h0).div(eps);
+            const dhy = pow(ny, invMaskG).sub(h0).div(eps);
+            const warpNormalOffset = TBNViewMatrix.mul(
+                vec3(dhx.mul(this.uProcBump).negate(), dhy.mul(this.uProcBump).negate(), 0.0)
+            );
+            (mat as any).normalNode = normalize(materialNormal.add(warpNormalOffset));
+
+            // Unified Roughness ColorCorrect + Mask Mix (Gamma, Gain, Lift mixed by Board Warp mask)
+            const inRough = clamp(materialRoughness, 0.04, 1.0);
+            const corrRough = clamp(
+                pow(inRough, float(1.0).div(this.uProcRoughGamma))
+                    .mul(this.uProcRoughGain)
+                    .add(this.uProcRoughLift),
+                0.04,
+                1.0
+            );
+            const roughMask = clamp(h0.mul(this.uProcRoughAmt), 0.0, 1.0);
+            (mat as any).roughnessNode = mix(inRough, corrRough, roughMask);
+
+            // Unified Color ColorCorrect + Mask Mix (decode 0.5-centered albedoModTex x2.0, then CC + mix)
+            const baseRgb = materialColor.rgb.mul(2.0);
+            const invColG = float(1.0).div(this.uProcColorGamma);
+            const corrRgb = clamp(
+                pow(max(baseRgb, vec3(0.001)), vec3(invColG))
+                    .mul(this.uProcColorGain)
+                    .add(vec3(this.uProcColorLift)),
+                0.0,
+                2.0
+            );
+            const colMask = clamp(h0.mul(this.uProcColorAmt), 0.0, 1.0);
+            (mat as any).colorNode = vec4(mix(baseRgb, corrRgb, colMask), materialColor.a);
+            return mat as unknown as THREE.MeshPhysicalMaterial;
+        }
+
+        // WebGL2 fallback: inject non-repeating 3-octave 2D FBM in rest-frame meters via onBeforeCompile
+        const mat = new THREE.MeshPhysicalMaterial({ ...params, fog: false });
+        mat.customProgramCacheKey = () => 'paco-substrate-gpu-warp-v2';
+        mat.onBeforeCompile = (shader: any) => {
+            shader.uniforms.uProcFreq = this.uProcFreq;
+            shader.uniforms.uProcMaskGamma = this.uProcMaskGamma;
+            shader.uniforms.uProcBump = this.uProcBump;
+            shader.uniforms.uProcRoughAmt = this.uProcRoughAmt;
+            shader.uniforms.uProcRoughGamma = this.uProcRoughGamma;
+            shader.uniforms.uProcRoughGain = this.uProcRoughGain;
+            shader.uniforms.uProcRoughLift = this.uProcRoughLift;
+            shader.uniforms.uProcColorAmt = this.uProcColorAmt;
+            shader.uniforms.uProcColorGamma = this.uProcColorGamma;
+            shader.uniforms.uProcColorGain = this.uProcColorGain;
+            shader.uniforms.uProcColorLift = this.uProcColorLift;
+
+            shader.fragmentShader = shader.fragmentShader.replace(
+                '#include <common>',
+                `#include <common>
+                uniform float uProcFreq;
+                uniform float uProcMaskGamma;
+                uniform float uProcBump;
+                uniform float uProcRoughAmt;
+                uniform float uProcRoughGamma;
+                uniform float uProcRoughGain;
+                uniform float uProcRoughLift;
+                uniform float uProcColorAmt;
+                uniform float uProcColorGamma;
+                uniform float uProcColorGain;
+                uniform float uProcColorLift;
+
+                float pacoHash21(vec2 p) {
+                    p = fract(p * vec2(123.34, 456.21));
+                    p += dot(p, p + 45.32);
+                    return fract(p.x * p.y);
+                }
+                float pacoValueNoise(vec2 p) {
+                    vec2 i = floor(p);
+                    vec2 f = fract(p);
+                    vec2 u = f * f * (3.0 - 2.0 * f);
+                    float a = pacoHash21(i);
+                    float b = pacoHash21(i + vec2(1.0, 0.0));
+                    float c = pacoHash21(i + vec2(0.0, 1.0));
+                    float d = pacoHash21(i + vec2(1.0, 1.0));
+                    return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+                }
+                float pacoWarpFbm(vec2 p) {
+                    float v = 0.0;
+                    float amp = 0.56;
+                    v += pacoValueNoise(p) * amp; p = p * 2.03 + vec2(17.1, 31.7); amp *= 0.52;
+                    v += pacoValueNoise(p) * amp; p = p * 2.01 + vec2(43.3, 11.9); amp *= 0.52;
+                    v += pacoValueNoise(p) * amp;
+                    return clamp(v, 0.001, 1.0);
+                }`
+            );
+
+            shader.fragmentShader = shader.fragmentShader.replace(
+                '#include <map_fragment>',
+                `#include <map_fragment>
+                #ifdef USE_MAP
+                {
+                    diffuseColor.rgb *= 2.0;
+                    vec2 pacoRestP = (vMapUv / 4.0) * uProcFreq;
+                    float pacoH0 = pow(pacoWarpFbm(pacoRestP), 1.0 / max(0.05, uProcMaskGamma));
+                    float pacoMask = clamp(pacoH0 * uProcColorAmt, 0.0, 1.0);
+                    vec3 pacoCorr = clamp(
+                        pow(max(diffuseColor.rgb, vec3(0.001)), vec3(1.0 / max(0.05, uProcColorGamma))) * uProcColorGain + vec3(uProcColorLift),
+                        0.0,
+                        2.0
+                    );
+                    diffuseColor.rgb = mix(diffuseColor.rgb, pacoCorr, pacoMask);
+                }
+                #endif`
+            );
+
+            shader.fragmentShader = shader.fragmentShader.replace(
+                '#include <roughnessmap_fragment>',
+                `#include <roughnessmap_fragment>
+                #ifdef USE_ROUGHNESSMAP
+                {
+                    vec2 pacoRestP = (vRoughnessMapUv / 4.0) * uProcFreq;
+                    float pacoH0 = pow(pacoWarpFbm(pacoRestP), 1.0 / max(0.05, uProcMaskGamma));
+                    float pacoRMask = clamp(pacoH0 * uProcRoughAmt, 0.0, 1.0);
+                    float pacoRCorr = clamp(
+                        pow(max(roughnessFactor, 0.04), 1.0 / max(0.05, uProcRoughGamma)) * uProcRoughGain + uProcRoughLift,
+                        0.04,
+                        1.0
+                    );
+                    roughnessFactor = mix(roughnessFactor, pacoRCorr, pacoRMask);
+                }
+                #endif`
+            );
+
+            shader.fragmentShader = shader.fragmentShader.replace(
+                '#include <normal_fragment_maps>',
+                `#include <normal_fragment_maps>
+                #ifdef USE_NORMALMAP_TANGENTSPACE
+                if (abs(uProcBump) > 0.0005) {
+                    vec2 pacoRestP = (vNormalMapUv / 4.0) * uProcFreq;
+                    float eps = 0.04;
+                    float invG = 1.0 / max(0.05, uProcMaskGamma);
+                    float h0 = pow(pacoWarpFbm(pacoRestP), invG);
+                    float hx = pow(pacoWarpFbm(pacoRestP + vec2(eps, 0.0)), invG);
+                    float hy = pow(pacoWarpFbm(pacoRestP + vec2(0.0, eps)), invG);
+                    vec2 dWarp = vec2((hx - h0) / eps, (hy - h0) / eps) * (-uProcBump);
+                    vec3 warpMapN = normalize(vec3(dWarp.x, dWarp.y, 1.0));
+                    normal = normalize(normal + (tbn * vec3(warpMapN.xy, 0.0)));
+                }
+                #endif`
+            );
+        };
+        return mat;
+    }
+
     private applyKraftSurfaceToMaterials(highRes = true, skipLidRebuild = false): void {
         const product = this.store.product;
         const baseRough = getSubstrateRoughness(product);
         const useBaked = this.textureMode === 'baked' && Boolean(this.kraftSurface?.hasBakedTextures);
+
+        this.syncProcWarpUniforms();
 
         if (this.kraftSurface && !useBaked) {
             this.kraftSurface.rebuild(
@@ -1656,7 +2028,15 @@ export class Viewport3D {
                 denoisePass.radius.value = preset.denoiseRadius;
                 this.denoisePass = denoisePass;
 
-                const aoFactor = mix(float(1.0), clamp(denoisePass.r, 0.0, 1.0), this.uGtaoMix);
+                // Fade GTAO smoothly to 1.0 past 2.2–4.5 m using scenePass's own camera near/far
+                // so the distant floor horizon never gets darkened by screen-space AO against the sky
+                const viewDist = scenePass.getViewZNode('depth').negate();
+                const aoDistFade = float(1.0).sub(smoothstep(2.2, 4.5, viewDist));
+                const aoFactor = mix(
+                    float(1.0),
+                    clamp(denoisePass.r, 0.0, 1.0),
+                    this.uGtaoMix.mul(aoDistFade)
+                );
                 currentNode = vec4(scenePassColor.rgb.mul(aoFactor), scenePassColor.a);
             }
 
@@ -2186,7 +2566,7 @@ export class Viewport3D {
 
             const ensureBaseMat = () => {
                 if (!this.baseSubstrateMat) {
-                    this.baseSubstrateMat = new THREE.MeshPhysicalMaterial({
+                    this.baseSubstrateMat = this.createSubstrateMaterial({
                         color: new THREE.Color(product.surfaceHex),
                         roughness: this.kraftSurface ? 1.0 : baseRough,
                         metalness: 0.0,
@@ -2230,6 +2610,7 @@ export class Viewport3D {
                             envMapIntensity: baseEnv,
                             transparent: true,
                             depthWrite: false,
+                            fog: false,
                             polygonOffset: true,
                             polygonOffsetFactor: -2,
                             polygonOffsetUnits: -2,
@@ -2319,7 +2700,7 @@ export class Viewport3D {
         const baseRough = getSubstrateRoughness(product);
         const baseEnv = product.isDarkSubstrate ? 0.85 : 0.72;
 
-        this.baseSubstrateMat = new THREE.MeshPhysicalMaterial({
+        this.baseSubstrateMat = this.createSubstrateMaterial({
             color: new THREE.Color(product.surfaceHex),
             roughness: baseRough,
             metalness: 0.0,
@@ -2337,12 +2718,14 @@ export class Viewport3D {
             bumpScale: 0.00035,
             envMapIntensity: baseEnv,
             vertexColors: true,
+            fog: false,
         });
 
         this.outsideLidMat = new THREE.MeshPhysicalMaterial({
             color: new THREE.Color(product.surfaceHex),
             roughness: baseRough,
             metalness: 0.0,
+            fog: false,
             bumpMap: this.paperBumpTex,
             bumpScale: 0.00035,
             envMapIntensity: baseEnv,

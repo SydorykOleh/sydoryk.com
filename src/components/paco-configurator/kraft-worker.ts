@@ -160,30 +160,45 @@ function computeBody(
     const scratchAmt = clamp01(settings.scratchAmount);
     const smudgeAmt = clamp01(settings.smudgeAmount);
     const procAmt = clamp01(settings.procAmount);
-    const colScaleFactor = isDarkSubstrate ? 0.16 : 0.09;
-
+    const baseMaskInvG = 1.0 / Math.max(0.05, settings.baseMaskGamma ?? 1.0);
     const baseNormAmt = settings.baseNormalAmount * baseAmt;
-    const baseColAmt = settings.baseColorAmount * baseAmt * colScaleFactor;
-    const baseColGamma = Math.max(0.2, settings.baseColorGamma);
+    const baseRoughAmt = clamp01((settings.baseRoughAmount ?? 1.0) * baseAmt);
+    const baseRoughInvG = 1.0 / Math.max(0.05, settings.baseRoughGamma ?? 1.0);
+    const baseRoughGain = settings.baseRoughGain ?? 1.0;
+    const baseRoughLift = settings.baseRoughLift ?? 0.0;
+    const baseColAmt = clamp01(settings.baseColorAmount * baseAmt);
+    const baseColInvG = 1.0 / Math.max(0.05, settings.baseColorGamma ?? 1.0);
+    const baseColGain = settings.baseColorGain ?? 1.0;
+    const baseColLift = settings.baseColorLift ?? 0.0;
 
+    const scratchMaskInvG = 1.0 / Math.max(0.05, settings.scratchMaskGamma ?? 1.0);
     const scratchBump = settings.scratchBumpAmount * 1.45 * scratchAmt;
-    const scratchRough = settings.scratchRoughAmount * scratchAmt;
-    const scratchColAmt = settings.scratchColorAmount * scratchAmt * colScaleFactor;
-    const scratchColGamma = Math.max(0.2, settings.scratchColorGamma);
+    const scratchRoughAmt = clamp01(settings.scratchRoughAmount * scratchAmt);
+    const scratchRoughInvG = 1.0 / Math.max(0.05, settings.scratchRoughGamma ?? 1.0);
+    const scratchRoughGain = settings.scratchRoughGain ?? 1.0;
+    const scratchRoughLift = settings.scratchRoughLift ?? 0.0;
+    const scratchColAmt = clamp01(settings.scratchColorAmount * scratchAmt);
+    const scratchColInvG = 1.0 / Math.max(0.05, settings.scratchColorGamma ?? 1.0);
+    const scratchColGain = settings.scratchColorGain ?? 1.0;
+    const scratchColLift = settings.scratchColorLift ?? 0.0;
 
-    const smudgeRough = settings.smudgeRoughAmount * smudgeAmt;
-    const smudgeColAmt = settings.smudgeColorAmount * smudgeAmt * colScaleFactor;
-    const smudgeColGamma = Math.max(0.2, settings.smudgeColorGamma);
+    const smudgeMaskInvG = 1.0 / Math.max(0.05, settings.smudgeMaskGamma ?? 1.0);
+    const smudgeBump = (settings.smudgeBumpAmount ?? 0.0) * 1.45 * smudgeAmt;
+    const smudgeRoughAmt = clamp01(settings.smudgeRoughAmount * smudgeAmt);
+    const smudgeRoughInvG = 1.0 / Math.max(0.05, settings.smudgeRoughGamma ?? 1.0);
+    const smudgeRoughGain = settings.smudgeRoughGain ?? 1.0;
+    const smudgeRoughLift = settings.smudgeRoughLift ?? 0.0;
+    const smudgeColAmt = clamp01(settings.smudgeColorAmount * smudgeAmt);
+    const smudgeColInvG = 1.0 / Math.max(0.05, settings.smudgeColorGamma ?? 1.0);
+    const smudgeColGain = settings.smudgeColorGain ?? 1.0;
+    const smudgeColLift = settings.smudgeColorLift ?? 0.0;
 
-    const procBump = settings.procBumpAmount * 6.5 * procAmt;
-    const procGamma = Math.max(0.2, settings.procGamma);
-    const procRough = settings.procRoughAmount * procAmt;
-    const procColAmt = settings.procColorAmount * procAmt * colScaleFactor;
-    const procColGamma = Math.max(0.2, settings.procColorGamma);
-
-    const roughGamma = Math.max(0.2, settings.baseRoughGamma);
-    const roughLift = settings.baseRoughLift;
-    const roughGain = settings.baseRoughGain;
+    const applyCC = (val: number, invG: number, gain: number, lift: number, mask: number) => {
+        if (mask <= 0.0005) return val;
+        const gVal = invG === 1.0 ? val : Math.pow(Math.max(0.001, val), invG);
+        const corr = clamp01(gVal * gain + lift);
+        return val + (corr - val) * mask;
+    };
 
     const invS = 1 / S;
     const step = srcS / S;
@@ -217,36 +232,35 @@ function computeBody(
                 ny += ((avgG / 255) * 2 - 1) * baseNormAmt;
             }
 
-            let scratchVal = 0;
-            if (sc && (Math.abs(scratchBump) > 0.0005 || scratchRough > 0.0005 || scratchColAmt > 0.0005)) {
+            let scratchMask = 0;
+            if (sc && (Math.abs(scratchBump) > 0.0005 || scratchRoughAmt > 0.0005 || scratchColAmt > 0.0005)) {
                 const su = u * scratchFreq;
                 const sv = v * scratchFreq;
-                scratchVal = sampleGrayBilinearWrap(sc, srcS, su, sv);
+                const sRaw = sampleGrayBilinearWrap(sc, srcS, su, sv);
+                scratchMask = scratchMaskInvG === 1.0 ? sRaw : Math.pow(Math.max(0.001, sRaw), scratchMaskInvG);
                 if (Math.abs(scratchBump) > 0.0005) {
                     const sxR = sampleGrayBilinearWrap(sc, srcS, su + invS * scratchFreq, sv);
                     const syD = sampleGrayBilinearWrap(sc, srcS, su, sv + invS * scratchFreq);
-                    nx += (scratchVal - sxR) * scratchBump;
-                    ny += (scratchVal - syD) * scratchBump;
+                    const mR = scratchMaskInvG === 1.0 ? sxR : Math.pow(Math.max(0.001, sxR), scratchMaskInvG);
+                    const mD = scratchMaskInvG === 1.0 ? syD : Math.pow(Math.max(0.001, syD), scratchMaskInvG);
+                    nx += (scratchMask - mR) * scratchBump;
+                    ny += (scratchMask - mD) * scratchBump;
                 }
             }
 
-            let procVal = 0.5;
-            if (Math.abs(procBump) > 0.0005 || procRough > 0.0005 || procColAmt > 0.0005) {
-                const pu = u * procFreq;
-                const pv = v * procFreq;
-                procVal = sampleFloatWrap(pn, NOISE_SIZE, pu, pv);
-                if (Math.abs(procBump) > 0.0005) {
-                    const dP = invS * procFreq * 1.5;
-                    const pLVal = sampleFloatWrap(pn, NOISE_SIZE, pu - dP, pv);
-                    const pRVal = sampleFloatWrap(pn, NOISE_SIZE, pu + dP, pv);
-                    const pUVal = sampleFloatWrap(pn, NOISE_SIZE, pu, pv - dP);
-                    const pDVal = sampleFloatWrap(pn, NOISE_SIZE, pu, pv + dP);
-                    const pL = procGamma === 1.0 ? pLVal : Math.pow(pLVal, procGamma);
-                    const pR = procGamma === 1.0 ? pRVal : Math.pow(pRVal, procGamma);
-                    const pU = procGamma === 1.0 ? pUVal : Math.pow(pUVal, procGamma);
-                    const pD = procGamma === 1.0 ? pDVal : Math.pow(pDVal, procGamma);
-                    nx += (pL - pR) * procBump;
-                    ny += (pU - pD) * procBump;
+            let smudgeMask = 0;
+            if (sm && (Math.abs(smudgeBump) > 0.0005 || smudgeRoughAmt > 0.0005 || smudgeColAmt > 0.0005)) {
+                const mu = u * smudgeFreq;
+                const mv = v * smudgeFreq;
+                const mRaw = sampleGrayBilinearWrap(sm, srcS, mu, mv);
+                smudgeMask = smudgeMaskInvG === 1.0 ? mRaw : Math.pow(Math.max(0.001, mRaw), smudgeMaskInvG);
+                if (Math.abs(smudgeBump) > 0.0005) {
+                    const mxR = sampleGrayBilinearWrap(sm, srcS, mu + invS * smudgeFreq, mv);
+                    const myD = sampleGrayBilinearWrap(sm, srcS, mu, mv + invS * smudgeFreq);
+                    const rR = smudgeMaskInvG === 1.0 ? mxR : Math.pow(Math.max(0.001, mxR), smudgeMaskInvG);
+                    const rD = smudgeMaskInvG === 1.0 ? myD : Math.pow(Math.max(0.001, myD), smudgeMaskInvG);
+                    nx += (smudgeMask - rR) * smudgeBump;
+                    ny += (smudgeMask - rD) * smudgeBump;
                 }
             }
 
@@ -259,31 +273,23 @@ function computeBody(
             nd[idx + 3] = 255;
 
             let rBase = baseRoughness;
-            let baseRawR = 0.5;
-            if (br && baseAmt > 0.0005) {
+            let baseMask = 0;
+            if (br && (baseRoughAmt > 0.0005 || baseColAmt > 0.0005)) {
                 const i00 = (rowB0 + bx0) * 4;
                 const i10 = (rowB0 + bx1) * 4;
                 const i01 = (rowB1 + bx0) * 4;
                 const i11 = (rowB1 + bx1) * 4;
-                baseRawR = (br[i00] + br[i10] + br[i01] + br[i11]) * (0.25 / 255);
-                const rPow = roughGamma === 1.0 ? baseRawR : Math.pow(baseRawR, roughGamma);
-                const ccR = clamp01(rPow * roughGain + roughLift);
-                const texturedR = clamp01(baseRoughness * (0.72 + ccR * 0.42));
-                rBase = baseRoughness + (texturedR - baseRoughness) * baseAmt;
+                const bRaw = (br[i00] + br[i10] + br[i01] + br[i11]) * (0.25 / 255);
+                baseMask = baseMaskInvG === 1.0 ? bRaw : Math.pow(Math.max(0.001, bRaw), baseMaskInvG);
             }
-
-            let smudgeVal = 0.5;
-            if (sm && (smudgeRough > 0.0005 || smudgeColAmt > 0.0005)) {
-                smudgeVal = sampleGrayBilinearWrap(sm, srcS, u * smudgeFreq, v * smudgeFreq);
-                if (smudgeRough > 0.0005) {
-                    rBase = clamp01(rBase + (smudgeVal - 0.5) * smudgeRough * 0.45);
-                }
+            if (br && baseRoughAmt > 0.0005) {
+                rBase = applyCC(rBase, baseRoughInvG, baseRoughGain, baseRoughLift, clamp01(baseMask * baseRoughAmt));
             }
-            if (scratchVal > 0.05 && scratchRough > 0.0005) {
-                rBase = clamp01(rBase + scratchVal * scratchRough * 0.35);
+            if (sc && scratchRoughAmt > 0.0005) {
+                rBase = applyCC(rBase, scratchRoughInvG, scratchRoughGain, scratchRoughLift, clamp01(scratchMask * scratchRoughAmt));
             }
-            if (procRough > 0.0005) {
-                rBase = clamp01(rBase + (procVal - 0.5) * procRough * 0.45);
+            if (sm && smudgeRoughAmt > 0.0005) {
+                rBase = applyCC(rBase, smudgeRoughInvG, smudgeRoughGain, smudgeRoughLift, clamp01(smudgeMask * smudgeRoughAmt));
             }
             const rByte = (clamp01(rBase) * 255 + 0.5) | 0;
             rd[idx] = rByte;
@@ -291,24 +297,17 @@ function computeBody(
             rd[idx + 2] = rByte;
             rd[idx + 3] = 255;
 
-            let colMul = 1.0;
+            let col = 0.5;
             if (br && baseColAmt > 0.0005) {
-                const bc = baseColGamma === 1.0 ? clamp01(baseRawR) : Math.pow(clamp01(baseRawR), baseColGamma);
-                colMul *= clamp01(1.0 + (bc - 0.5) * 2.0 * baseColAmt);
+                col = applyCC(col, baseColInvG, baseColGain, baseColLift, clamp01(baseMask * baseColAmt));
             }
             if (sc && scratchColAmt > 0.0005) {
-                const scC = scratchColGamma === 1.0 ? clamp01(scratchVal) : Math.pow(clamp01(scratchVal), scratchColGamma);
-                colMul *= clamp01(1.0 + scC * scratchColAmt * 1.4);
+                col = applyCC(col, scratchColInvG, scratchColGain, scratchColLift, clamp01(scratchMask * scratchColAmt));
             }
             if (sm && smudgeColAmt > 0.0005) {
-                const smC = smudgeColGamma === 1.0 ? clamp01(smudgeVal) : Math.pow(clamp01(smudgeVal), smudgeColGamma);
-                colMul *= clamp01(1.0 + (smC - 0.5) * 2.0 * smudgeColAmt);
+                col = applyCC(col, smudgeColInvG, smudgeColGain, smudgeColLift, clamp01(smudgeMask * smudgeColAmt));
             }
-            if (procColAmt > 0.0005) {
-                const pc = procColGamma === 1.0 ? clamp01(procVal) : Math.pow(clamp01(procVal), procColGamma);
-                colMul *= clamp01(1.0 + (pc - 0.5) * 2.0 * procColAmt);
-            }
-            const aByte = (clamp01(colMul) * 255 + 0.5) | 0;
+            const aByte = (clamp01(col) * 255 + 0.5) | 0;
             ad[idx] = aByte;
             ad[idx + 1] = aByte;
             ad[idx + 2] = aByte;
@@ -373,30 +372,45 @@ function computeLid(params: {
     const scratchAmt = clamp01(settings.scratchAmount);
     const smudgeAmt = clamp01(settings.smudgeAmount);
     const procAmt = clamp01(settings.procAmount);
-    const colScaleFactor = isDarkSubstrate ? 0.16 : 0.09;
-
+    const baseMaskInvG = 1.0 / Math.max(0.05, settings.baseMaskGamma ?? 1.0);
     const baseNormAmt = settings.baseNormalAmount * baseAmt;
-    const baseColAmt = settings.baseColorAmount * baseAmt * colScaleFactor;
-    const baseColGamma = Math.max(0.2, settings.baseColorGamma);
+    const baseRoughAmt = clamp01((settings.baseRoughAmount ?? 1.0) * baseAmt);
+    const baseRoughInvG = 1.0 / Math.max(0.05, settings.baseRoughGamma ?? 1.0);
+    const baseRoughGain = settings.baseRoughGain ?? 1.0;
+    const baseRoughLift = settings.baseRoughLift ?? 0.0;
+    const baseColAmt = clamp01(settings.baseColorAmount * baseAmt);
+    const baseColInvG = 1.0 / Math.max(0.05, settings.baseColorGamma ?? 1.0);
+    const baseColGain = settings.baseColorGain ?? 1.0;
+    const baseColLift = settings.baseColorLift ?? 0.0;
 
+    const scratchMaskInvG = 1.0 / Math.max(0.05, settings.scratchMaskGamma ?? 1.0);
     const scratchBump = settings.scratchBumpAmount * 1.45 * scratchAmt;
-    const scratchRough = settings.scratchRoughAmount * scratchAmt;
-    const scratchColAmt = settings.scratchColorAmount * scratchAmt * colScaleFactor;
-    const scratchColGamma = Math.max(0.2, settings.scratchColorGamma);
+    const scratchRoughAmt = clamp01(settings.scratchRoughAmount * scratchAmt);
+    const scratchRoughInvG = 1.0 / Math.max(0.05, settings.scratchRoughGamma ?? 1.0);
+    const scratchRoughGain = settings.scratchRoughGain ?? 1.0;
+    const scratchRoughLift = settings.scratchRoughLift ?? 0.0;
+    const scratchColAmt = clamp01(settings.scratchColorAmount * scratchAmt);
+    const scratchColInvG = 1.0 / Math.max(0.05, settings.scratchColorGamma ?? 1.0);
+    const scratchColGain = settings.scratchColorGain ?? 1.0;
+    const scratchColLift = settings.scratchColorLift ?? 0.0;
 
-    const smudgeRough = settings.smudgeRoughAmount * smudgeAmt;
-    const smudgeColAmt = settings.smudgeColorAmount * smudgeAmt * colScaleFactor;
-    const smudgeColGamma = Math.max(0.2, settings.smudgeColorGamma);
+    const smudgeMaskInvG = 1.0 / Math.max(0.05, settings.smudgeMaskGamma ?? 1.0);
+    const smudgeBump = (settings.smudgeBumpAmount ?? 0.0) * 1.45 * smudgeAmt;
+    const smudgeRoughAmt = clamp01(settings.smudgeRoughAmount * smudgeAmt);
+    const smudgeRoughInvG = 1.0 / Math.max(0.05, settings.smudgeRoughGamma ?? 1.0);
+    const smudgeRoughGain = settings.smudgeRoughGain ?? 1.0;
+    const smudgeRoughLift = settings.smudgeRoughLift ?? 0.0;
+    const smudgeColAmt = clamp01(settings.smudgeColorAmount * smudgeAmt);
+    const smudgeColInvG = 1.0 / Math.max(0.05, settings.smudgeColorGamma ?? 1.0);
+    const smudgeColGain = settings.smudgeColorGain ?? 1.0;
+    const smudgeColLift = settings.smudgeColorLift ?? 0.0;
 
-    const procBump = settings.procBumpAmount * 6.5 * procAmt;
-    const procGamma = Math.max(0.2, settings.procGamma);
-    const procRough = settings.procRoughAmount * procAmt;
-    const procColAmt = settings.procColorAmount * procAmt * colScaleFactor;
-    const procColGamma = Math.max(0.2, settings.procColorGamma);
-
-    const roughGamma = Math.max(0.2, settings.baseRoughGamma);
-    const roughLift = settings.baseRoughLift;
-    const roughGain = settings.baseRoughGain;
+    const applyCC = (val: number, invG: number, gain: number, lift: number, mask: number) => {
+        if (mask <= 0.0005) return val;
+        const gVal = invG === 1.0 ? val : Math.pow(Math.max(0.001, val), invG);
+        const corr = clamp01(gVal * gain + lift);
+        return val + (corr - val) * mask;
+    };
 
     const debStrength = Math.max(0, settings.debossBumpScale);
     const debGradScale = debStrength * 3.5 * (S / 1024);
@@ -557,10 +571,6 @@ function computeLid(params: {
             if (sm && smudgeColAmt > 0.0005) {
                 const smC = smudgeColGamma === 1.0 ? clamp01(smudgeVal) : Math.pow(clamp01(smudgeVal), smudgeColGamma);
                 colMul *= clamp01(1.0 + (smC - 0.5) * 2.0 * smudgeColAmt);
-            }
-            if (procColAmt > 0.0005) {
-                const pc = procColGamma === 1.0 ? clamp01(procVal) : Math.pow(clamp01(procVal), procColGamma);
-                colMul *= clamp01(1.0 + (pc - 0.5) * 2.0 * procColAmt);
             }
             const aOut = clamp01(1.0 + (colMul - 1.0) * effScale);
             const aClamped = (aOut * 255 + 0.5) | 0;

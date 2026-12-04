@@ -17,6 +17,7 @@ import {
     type TraceSourcePayload,
 } from './artwork-processor';
 import {
+    computeMaxEdgeWidthMm,
     computeMaxSafeWidthMm,
     computeRotatedBoundsMm,
     evaluatePreflight,
@@ -978,6 +979,21 @@ export class ConfiguratorStore {
             zone.rotationDeg
         );
         zone.artworkWidthMm = maxSafe;
+        zone.offsetXMm = 0;
+        zone.offsetYMm = 0;
+        this.notify('placement-commit');
+    }
+
+    fitMaxEdge(zoneId: PrintZone = this.data.printZone): void {
+        const zone = this.data.zones[zoneId];
+        if (!zone.enabled || !zone.artwork) return;
+        const maxEdge = computeMaxEdgeWidthMm(
+            this.product,
+            zone.printMethod,
+            zone.artwork.aspectRatio,
+            zone.rotationDeg
+        );
+        zone.artworkWidthMm = maxEdge;
         zone.offsetXMm = 0;
         zone.offsetYMm = 0;
         this.notify('placement-commit');

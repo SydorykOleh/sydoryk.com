@@ -248,3 +248,27 @@ export function computeMaxSafeWidthMm(
 
     return Math.floor(maxW * 10) / 10;
 }
+
+/**
+ * Computes the maximum artwork width (mm) that fits right up to the safe printable
+ * edge margins (ignoring the 250 cm² die-area cap), accounting for current rotation.
+ */
+export function computeMaxEdgeWidthMm(
+    product: MagneticBoxProduct,
+    printMethod: PrintMethodId,
+    aspectRatio: number,
+    rotationDeg = 0
+): number {
+    const spec = PRINT_METHODS[printMethod];
+    const safeAspect = Math.max(0.1, aspectRatio);
+    const rad = (rotationDeg * Math.PI) / 180;
+    const absCos = Math.abs(Math.cos(rad));
+    const absSin = Math.abs(Math.sin(rad));
+    const kW = Math.max(0.05, absCos + absSin / safeAspect);
+    const kH = Math.max(0.05, absSin + absCos / safeAspect);
+
+    const maxWByMargin = Math.max(10, (product.widthMm - 2 * spec.safeMarginMm) / kW);
+    const maxHByMargin = Math.max(10, (product.depthMm - 2 * spec.safeMarginMm) / kH);
+    const maxW = Math.min(maxWByMargin, maxHByMargin);
+    return Math.floor(maxW * 10) / 10;
+}

@@ -30,7 +30,7 @@ import {
     extractStateFromFile,
 } from './embedded-state';
 import type { GeneratedPdfBundle, PdfDeliverableKind } from './pdf-export';
-import { computeMaxSafeWidthMm } from './preflight';
+import { computeMaxEdgeWidthMm, computeMaxSafeWidthMm } from './preflight';
 import {
     ConfiguratorStore,
     type ConfiguratorLang,
@@ -644,36 +644,32 @@ export class PacoConfiguratorApp {
             });
         };
 
-        bindMaterialSlider('paco-mat-base-amt', 'baseAmount');
-        bindMaterialSlider('paco-mat-base-scale', 'baseScale');
-        bindMaterialSlider('paco-mat-base-normal', 'baseNormalAmount');
-        bindMaterialSlider('paco-mat-base-rgamma', 'baseRoughGamma');
-        bindMaterialSlider('paco-mat-base-rlift', 'baseRoughLift');
-        bindMaterialSlider('paco-mat-base-rgain', 'baseRoughGain');
-        bindMaterialSlider('paco-mat-base-col', 'baseColorAmount');
-        bindMaterialSlider('paco-mat-base-cgamma', 'baseColorGamma');
         bindMaterialSlider('paco-mat-sheen', 'paperSheen');
         bindMaterialSlider('paco-mat-lid-scale', 'lidTextureScale');
         bindMaterialSlider('paco-mat-deboss-bump', 'debossBumpScale');
         bindMaterialSlider('paco-mat-deboss-blur', 'debossBlurPx');
-        bindMaterialSlider('paco-mat-scratch-amt', 'scratchAmount');
-        bindMaterialSlider('paco-mat-scratch-scale', 'scratchScale');
-        bindMaterialSlider('paco-mat-scratch-bump', 'scratchBumpAmount');
-        bindMaterialSlider('paco-mat-scratch-rough', 'scratchRoughAmount');
-        bindMaterialSlider('paco-mat-scratch-col', 'scratchColorAmount');
-        bindMaterialSlider('paco-mat-scratch-cgamma', 'scratchColorGamma');
-        bindMaterialSlider('paco-mat-smudge-amt', 'smudgeAmount');
-        bindMaterialSlider('paco-mat-smudge-scale', 'smudgeScale');
-        bindMaterialSlider('paco-mat-smudge-col', 'smudgeColorAmount');
-        bindMaterialSlider('paco-mat-smudge-gamma', 'smudgeColorGamma');
-        bindMaterialSlider('paco-mat-smudge-rough', 'smudgeRoughAmount');
-        bindMaterialSlider('paco-mat-proc-amt', 'procAmount');
-        bindMaterialSlider('paco-mat-proc-scale', 'procScale');
-        bindMaterialSlider('paco-mat-proc-gamma', 'procGamma');
-        bindMaterialSlider('paco-mat-proc-bump', 'procBumpAmount');
-        bindMaterialSlider('paco-mat-proc-rough', 'procRoughAmount');
-        bindMaterialSlider('paco-mat-proc-col', 'procColorAmount');
-        bindMaterialSlider('paco-mat-proc-cgamma', 'procColorGamma');
+
+        const bindUnifiedLayer = (
+            prefix: 'base' | 'scratch' | 'smudge' | 'proc',
+            bumpKey: keyof MaterialSettings
+        ) => {
+            bindMaterialSlider(`paco-mat-${prefix}-amt`, `${prefix}Amount` as keyof MaterialSettings);
+            bindMaterialSlider(`paco-mat-${prefix}-scale`, `${prefix}Scale` as keyof MaterialSettings);
+            bindMaterialSlider(`paco-mat-${prefix}-mgamma`, `${prefix}MaskGamma` as keyof MaterialSettings);
+            bindMaterialSlider(`paco-mat-${prefix}-bump`, bumpKey);
+            bindMaterialSlider(`paco-mat-${prefix}-rough`, `${prefix}RoughAmount` as keyof MaterialSettings);
+            bindMaterialSlider(`paco-mat-${prefix}-rgamma`, `${prefix}RoughGamma` as keyof MaterialSettings);
+            bindMaterialSlider(`paco-mat-${prefix}-rgain`, `${prefix}RoughGain` as keyof MaterialSettings);
+            bindMaterialSlider(`paco-mat-${prefix}-rlift`, `${prefix}RoughLift` as keyof MaterialSettings);
+            bindMaterialSlider(`paco-mat-${prefix}-col`, `${prefix}ColorAmount` as keyof MaterialSettings);
+            bindMaterialSlider(`paco-mat-${prefix}-cgamma`, `${prefix}ColorGamma` as keyof MaterialSettings);
+            bindMaterialSlider(`paco-mat-${prefix}-cgain`, `${prefix}ColorGain` as keyof MaterialSettings);
+            bindMaterialSlider(`paco-mat-${prefix}-clift`, `${prefix}ColorLift` as keyof MaterialSettings);
+        };
+        bindUnifiedLayer('base', 'baseNormalAmount');
+        bindUnifiedLayer('scratch', 'scratchBumpAmount');
+        bindUnifiedLayer('smudge', 'smudgeBumpAmount');
+        bindUnifiedLayer('proc', 'procBumpAmount');
 
         document.getElementById('paco-mat-reset')?.addEventListener('click', () => {
             const next = this.viewport3d.resetMaterialSettings();
@@ -803,17 +799,34 @@ export class PacoConfiguratorApp {
 
         const bgColorInput = document.getElementById('paco-light-bg-color') as HTMLInputElement | null;
         bgColorInput?.addEventListener('input', () => {
-            const next = this.viewport3d.updateLighting({ backdropHex: bgColorInput.value });
+            const next = this.viewport3d.updateLighting({
+                backdropHex: bgColorInput.value,
+                floorStyle: 'studio',
+            });
             this.syncLightingUI(next);
         });
         document.querySelectorAll<HTMLButtonElement>('[data-paco-bg-swatch]').forEach((btn) => {
             btn.addEventListener('click', () => {
                 const hex = btn.dataset.pacoBgSwatch;
                 if (!hex) return;
-                const next = this.viewport3d.updateLighting({ backdropHex: hex });
+                const next = this.viewport3d.updateLighting({
+                    backdropHex: hex,
+                    floorStyle: 'studio',
+                });
                 this.syncLightingUI(next);
             });
         });
+        document.querySelectorAll<HTMLButtonElement>('[data-paco-floor-style]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const style = btn.dataset.pacoFloorStyle as any;
+                if (!style) return;
+                const next = this.viewport3d.updateLighting({ floorStyle: style });
+                this.syncLightingUI(next);
+            });
+        });
+
+        // Click-to-type exact numeric values on every Studio Lighting / Material / FX slider badge
+        this.initInlineSliderEditors();
 
         // WebGPU Post-Processing / FX toggles & sliders
         const bindFxCheck = (
@@ -922,11 +935,15 @@ export class PacoConfiguratorApp {
         document.getElementById('paco-fit-safe')?.addEventListener('click', () => {
             this.store.fitMaxSafe();
         });
+        document.getElementById('paco-fit-edge')?.addEventListener('click', () => {
+            this.store.fitMaxEdge();
+        });
 
-        // Exact numeric positioning (X, Y, W in mm) + Rotation (°) in selection toolbar
+        // Exact numeric positioning (X, Y, W, H in mm) + Rotation (°) in selection toolbar
         const inputX = document.getElementById('paco-input-x') as HTMLInputElement | null;
         const inputY = document.getElementById('paco-input-y') as HTMLInputElement | null;
         const inputW = document.getElementById('paco-input-w') as HTMLInputElement | null;
+        const inputH = document.getElementById('paco-input-h') as HTMLInputElement | null;
         const inputRot = document.getElementById('paco-input-rot') as HTMLInputElement | null;
 
         inputX?.addEventListener('input', () => {
@@ -967,6 +984,17 @@ export class PacoConfiguratorApp {
                 this.store.setArtworkWidthMm(val, true);
             }
         });
+
+        const applyHeightInput = (commit: boolean) => {
+            if (!inputH) return;
+            const val = parseFloat(inputH.value);
+            const art = this.store.activeZone.artwork;
+            if (Number.isFinite(val) && val > 0 && art && art.aspectRatio > 0) {
+                this.store.setArtworkWidthMm(val * art.aspectRatio, commit);
+            }
+        };
+        inputH?.addEventListener('input', () => applyHeightInput(false));
+        inputH?.addEventListener('change', () => applyHeightInput(true));
 
         inputRot?.addEventListener('input', () => {
             const val = parseFloat(inputRot.value);
@@ -1510,6 +1538,81 @@ export class PacoConfiguratorApp {
         }
     }
 
+    private initInlineSliderEditors(): void {
+        const rows = document.querySelectorAll<HTMLElement>(
+            '#paco-lighting-popover .lighting-slider-row, #paco-material-popover .lighting-slider-row, #paco-fx-popover .lighting-slider-row'
+        );
+        rows.forEach((row) => {
+            const range = row.querySelector<HTMLInputElement>('input[type="range"]');
+            const badge = row.querySelector<HTMLElement>('.ls-meta strong');
+            if (!range || !badge || badge.dataset.inlineEditable === '1') return;
+            badge.dataset.inlineEditable = '1';
+            badge.title = 'Click to type exact value (Enter to apply, Esc to cancel)';
+
+            badge.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                if (row.querySelector('.ls-inline-num-input')) return;
+
+                const isPercent = (badge.textContent || '').trim().endsWith('%');
+                const currentNum = parseFloat(range.value);
+                const displayVal = isPercent
+                    ? Math.round(currentNum * 100)
+                    : Number(currentNum.toFixed(3));
+
+                const input = document.createElement('input');
+                input.type = 'number';
+                input.className = 'ls-inline-num-input';
+                input.step = 'any';
+                input.value = String(displayVal);
+
+                badge.style.display = 'none';
+                badge.insertAdjacentElement('afterend', input);
+                input.focus();
+                input.select();
+
+                let finished = false;
+                const finish = (commit: boolean) => {
+                    if (finished) return;
+                    finished = true;
+                    if (commit) {
+                        const raw = parseFloat(input.value.replace(',', '.'));
+                        if (Number.isFinite(raw)) {
+                            const nextVal = isPercent ? raw / 100 : raw;
+                            const curMin = parseFloat(range.min);
+                            const curMax = parseFloat(range.max);
+                            if (Number.isFinite(curMin) && nextVal < curMin) {
+                                range.min = String(nextVal);
+                            }
+                            if (Number.isFinite(curMax) && nextVal > curMax) {
+                                range.max = String(nextVal);
+                            }
+                            range.value = String(nextVal);
+                            range.dispatchEvent(new Event('input', { bubbles: true }));
+                        }
+                    }
+                    input.remove();
+                    badge.style.display = '';
+                };
+
+                input.addEventListener('click', (ev) => {
+                    ev.preventDefault();
+                    ev.stopPropagation();
+                });
+                input.addEventListener('keydown', (ev) => {
+                    if (ev.key === 'Enter') {
+                        ev.preventDefault();
+                        finish(true);
+                    } else if (ev.key === 'Escape') {
+                        ev.preventDefault();
+                        finish(false);
+                    }
+                });
+                input.addEventListener('blur', () => finish(true));
+            });
+        });
+    }
+
     private syncLightingUI(s: LightingSettings): void {
         const lang = this.store.data.language;
         document.querySelectorAll<HTMLButtonElement>('[data-paco-light-preset]').forEach((btn) => {
@@ -1552,9 +1655,13 @@ export class PacoConfiguratorApp {
             bgColorInput.value = activeBg;
         }
         if (bgValOut) bgValOut.textContent = activeBg.toUpperCase();
+        const activeFloor = s.floorStyle || 'grid_2d';
         document.querySelectorAll<HTMLButtonElement>('[data-paco-bg-swatch]').forEach((btn) => {
             const sw = (btn.dataset.pacoBgSwatch || '').toLowerCase();
-            btn.classList.toggle('active', sw === activeBg);
+            btn.classList.toggle('active', sw === activeBg && activeFloor === 'studio');
+        });
+        document.querySelectorAll<HTMLButtonElement>('[data-paco-floor-style]').forEach((btn) => {
+            btn.classList.toggle('active', btn.dataset.pacoFloorStyle === activeFloor);
         });
     }
 
@@ -1565,14 +1672,6 @@ export class PacoConfiguratorApp {
             if (el) el.value = String(val);
             if (out) out.textContent = val.toFixed(2);
         };
-        setRange('paco-mat-base-amt', 'paco-mat-base-amt-val', m.baseAmount);
-        setRange('paco-mat-base-scale', 'paco-mat-base-scale-val', m.baseScale);
-        setRange('paco-mat-base-normal', 'paco-mat-base-normal-val', m.baseNormalAmount);
-        setRange('paco-mat-base-rgamma', 'paco-mat-base-rgamma-val', m.baseRoughGamma);
-        setRange('paco-mat-base-rlift', 'paco-mat-base-rlift-val', m.baseRoughLift);
-        setRange('paco-mat-base-rgain', 'paco-mat-base-rgain-val', m.baseRoughGain);
-        setRange('paco-mat-base-col', 'paco-mat-base-col-val', m.baseColorAmount);
-        setRange('paco-mat-base-cgamma', 'paco-mat-base-cgamma-val', m.baseColorGamma);
         setRange('paco-mat-sheen', 'paco-mat-sheen-val', m.paperSheen);
         const lidScaleEl = document.getElementById('paco-mat-lid-scale') as HTMLInputElement | null;
         const lidScaleOut = document.getElementById('paco-mat-lid-scale-val');
@@ -1586,24 +1685,28 @@ export class PacoConfiguratorApp {
         const debBlurOut = document.getElementById('paco-mat-deboss-blur-val');
         if (debBlurEl) debBlurEl.value = String(m.debossBlurPx);
         if (debBlurOut) debBlurOut.textContent = `${m.debossBlurPx.toFixed(1)} px`;
-        setRange('paco-mat-scratch-amt', 'paco-mat-scratch-amt-val', m.scratchAmount);
-        setRange('paco-mat-scratch-scale', 'paco-mat-scratch-scale-val', m.scratchScale);
-        setRange('paco-mat-scratch-bump', 'paco-mat-scratch-bump-val', m.scratchBumpAmount);
-        setRange('paco-mat-scratch-rough', 'paco-mat-scratch-rough-val', m.scratchRoughAmount);
-        setRange('paco-mat-scratch-col', 'paco-mat-scratch-col-val', m.scratchColorAmount);
-        setRange('paco-mat-scratch-cgamma', 'paco-mat-scratch-cgamma-val', m.scratchColorGamma);
-        setRange('paco-mat-smudge-amt', 'paco-mat-smudge-amt-val', m.smudgeAmount);
-        setRange('paco-mat-smudge-scale', 'paco-mat-smudge-scale-val', m.smudgeScale);
-        setRange('paco-mat-smudge-col', 'paco-mat-smudge-col-val', m.smudgeColorAmount);
-        setRange('paco-mat-smudge-gamma', 'paco-mat-smudge-gamma-val', m.smudgeColorGamma);
-        setRange('paco-mat-smudge-rough', 'paco-mat-smudge-rough-val', m.smudgeRoughAmount);
-        setRange('paco-mat-proc-amt', 'paco-mat-proc-amt-val', m.procAmount);
-        setRange('paco-mat-proc-scale', 'paco-mat-proc-scale-val', m.procScale);
-        setRange('paco-mat-proc-gamma', 'paco-mat-proc-gamma-val', m.procGamma);
-        setRange('paco-mat-proc-bump', 'paco-mat-proc-bump-val', m.procBumpAmount);
-        setRange('paco-mat-proc-rough', 'paco-mat-proc-rough-val', m.procRoughAmount);
-        setRange('paco-mat-proc-col', 'paco-mat-proc-col-val', m.procColorAmount);
-        setRange('paco-mat-proc-cgamma', 'paco-mat-proc-cgamma-val', m.procColorGamma);
+
+        const syncUnifiedLayer = (
+            prefix: 'base' | 'scratch' | 'smudge' | 'proc',
+            bumpVal: number
+        ) => {
+            setRange(`paco-mat-${prefix}-amt`, `paco-mat-${prefix}-amt-val`, m[`${prefix}Amount`]);
+            setRange(`paco-mat-${prefix}-scale`, `paco-mat-${prefix}-scale-val`, m[`${prefix}Scale`]);
+            setRange(`paco-mat-${prefix}-mgamma`, `paco-mat-${prefix}-mgamma-val`, m[`${prefix}MaskGamma`]);
+            setRange(`paco-mat-${prefix}-bump`, `paco-mat-${prefix}-bump-val`, bumpVal);
+            setRange(`paco-mat-${prefix}-rough`, `paco-mat-${prefix}-rough-val`, m[`${prefix}RoughAmount`]);
+            setRange(`paco-mat-${prefix}-rgamma`, `paco-mat-${prefix}-rgamma-val`, m[`${prefix}RoughGamma`]);
+            setRange(`paco-mat-${prefix}-rgain`, `paco-mat-${prefix}-rgain-val`, m[`${prefix}RoughGain`]);
+            setRange(`paco-mat-${prefix}-rlift`, `paco-mat-${prefix}-rlift-val`, m[`${prefix}RoughLift`]);
+            setRange(`paco-mat-${prefix}-col`, `paco-mat-${prefix}-col-val`, m[`${prefix}ColorAmount`]);
+            setRange(`paco-mat-${prefix}-cgamma`, `paco-mat-${prefix}-cgamma-val`, m[`${prefix}ColorGamma`]);
+            setRange(`paco-mat-${prefix}-cgain`, `paco-mat-${prefix}-cgain-val`, m[`${prefix}ColorGain`]);
+            setRange(`paco-mat-${prefix}-clift`, `paco-mat-${prefix}-clift-val`, m[`${prefix}ColorLift`]);
+        };
+        syncUnifiedLayer('base', m.baseNormalAmount);
+        syncUnifiedLayer('scratch', m.scratchBumpAmount);
+        syncUnifiedLayer('smudge', m.smudgeBumpAmount);
+        syncUnifiedLayer('proc', m.procBumpAmount);
     }
 
     private syncPostProcessingUI(fx: PostProcessingSettings): void {
@@ -2139,6 +2242,7 @@ export class PacoConfiguratorApp {
         const inputX = document.getElementById('paco-input-x') as HTMLInputElement | null;
         const inputY = document.getElementById('paco-input-y') as HTMLInputElement | null;
         const inputW = document.getElementById('paco-input-w') as HTMLInputElement | null;
+        const inputH = document.getElementById('paco-input-h') as HTMLInputElement | null;
         const inputRot = document.getElementById('paco-input-rot') as HTMLInputElement | null;
 
         if (hasActiveArt && activePreflight) {
@@ -2160,6 +2264,10 @@ export class PacoConfiguratorApp {
             if (inputW && document.activeElement !== inputW) {
                 inputW.max = String(Math.max(25, Math.round(product.widthMm * 1.5)));
                 inputW.value = activeZone.artworkWidthMm.toFixed(1);
+            }
+            if (inputH && document.activeElement !== inputH) {
+                inputH.max = String(Math.max(25, Math.round(product.depthMm * 1.5)));
+                inputH.value = m.artworkHeightMm.toFixed(1);
             }
             if (inputRot && document.activeElement !== inputRot) {
                 inputRot.value = String(rotDeg);
@@ -2198,16 +2306,28 @@ export class PacoConfiguratorApp {
             }
         }
 
-        // Max safe hint
+        // Max safe & max edge hints
         const maxSafeBtn = document.getElementById('paco-fit-safe');
-        if (maxSafeBtn && hasActiveArt && art) {
-            const maxSafeW = computeMaxSafeWidthMm(
-                product,
-                method,
-                art.aspectRatio,
-                activeZone.rotationDeg || 0
-            );
-            maxSafeBtn.title = `Fit max safe width (${maxSafeW} mm)`;
+        const maxEdgeBtn = document.getElementById('paco-fit-edge');
+        if (hasActiveArt && art) {
+            if (maxSafeBtn) {
+                const maxSafeW = computeMaxSafeWidthMm(
+                    product,
+                    method,
+                    art.aspectRatio,
+                    activeZone.rotationDeg || 0
+                );
+                maxSafeBtn.title = `Fit max safe width (${maxSafeW} mm — respects 250 cm² die limit)`;
+            }
+            if (maxEdgeBtn) {
+                const maxEdgeW = computeMaxEdgeWidthMm(
+                    product,
+                    method,
+                    art.aspectRatio,
+                    activeZone.rotationDeg || 0
+                );
+                maxEdgeBtn.title = `Fit to safe edge margin (${maxEdgeW} mm — ignores 250 cm² die limit)`;
+            }
         }
 
         // Print Check (Drukcontrole) across ALL active zones
@@ -2566,9 +2686,6 @@ export class PacoConfiguratorApp {
         const reviewEyebrow = document.querySelector<HTMLElement>('.paco-review-eyebrow');
         if (reviewEyebrow) reviewEyebrow.hidden = !enabled;
 
-        const specStrip = document.getElementById('paco-review-spec-strip');
-        if (specStrip) specStrip.hidden = !enabled;
-
         const reviewPdfBtn = document.getElementById('paco-review-download-pdf');
         if (reviewPdfBtn) reviewPdfBtn.hidden = !enabled;
 
@@ -2681,50 +2798,14 @@ export class PacoConfiguratorApp {
                   : 'Klantvoorbeeld';
         }
 
-        const specStrip = document.getElementById('paco-review-spec-strip');
-        if (specStrip) {
+        const specPanel = document.getElementById('paco-review-spec-panel');
+        if (specPanel) {
             const wCm = Number((product.widthMm / 10).toFixed(1));
             const dCm = Number((product.depthMm / 10).toFixed(1));
             const hCm = Number((product.heightMm / 10).toFixed(1));
-            const boxWord = lang === 'en' ? 'Magnetic Box' : 'Magneetdoos';
             const dimsCm = `${wCm}×${dCm}×${hCm} cm`;
             const activeZones = this.store.getActiveZones();
-            const verStr = `v${String(this.store.data.version).padStart(2, '0')}`;
-
-            const formatZoneSpec = (zId: PrintZone): string => {
-                const z = this.store.data.zones[zId];
-                const m = z.printMethod;
-                const mLabel = lang === 'en' ? PRINT_METHODS[m].labelEn : PRINT_METHODS[m].labelNl;
-                const cLabel =
-                    m === 'digitale_druk'
-                        ? 'Full Colour UV'
-                        : m === 'diepdruk'
-                          ? 'Blind'
-                          : this.store.getOpdrukKleurLabelForZone(zId);
-                return `${mLabel} · ${cLabel}`;
-            };
-
-            let printSpec = '';
-            if (activeZones.length === 2) {
-                const outSpec = formatZoneSpec('outside_lid');
-                const inSpec = formatZoneSpec('inside_lid');
-                if (outSpec === inSpec) {
-                    printSpec = outSpec;
-                } else {
-                    const outTag = lang === 'en' ? 'Outside' : 'Buiten';
-                    const inTag = lang === 'en' ? 'Inside' : 'Binnen';
-                    printSpec = `${outTag}: ${outSpec} · ${inTag}: ${inSpec}`;
-                }
-            } else {
-                const primaryZone = activeZones[0] ?? this.store.data.printZone;
-                printSpec = formatZoneSpec(primaryZone);
-            }
-
-            specStrip.textContent = `Ref. ${product.ref} · ${boxWord} ${dimsCm} · ${printSpec} · ${verStr}`;
-
-            const specPanel = document.getElementById('paco-review-spec-panel');
-            if (specPanel) {
-                const zoneCardsHtml = activeZones
+            const zoneCardsHtml = activeZones
                     .map((zId) => {
                         const z = this.store.data.zones[zId];
                         const pf = this.store.getPreflightForZone(zId);
@@ -2776,7 +2857,6 @@ export class PacoConfiguratorApp {
                     </div>
                     ${zoneCardsHtml}
                 `;
-            }
         }
 
         const presetSelect = document.getElementById(

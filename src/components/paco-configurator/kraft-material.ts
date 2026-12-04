@@ -8,36 +8,58 @@ export interface MaterialSettings {
     lidTextureScale: number;
     debossBumpScale: number;
     debossBlurPx: number;
-    // Base1: Eggshell Cellulose Cardstock
+    // Layer 1 — Base1: Paper Grain
     baseAmount: number;
     baseScale: number;
+    baseMaskGamma: number;
     baseNormalAmount: number;
+    baseRoughAmount: number;
     baseRoughGamma: number;
-    baseRoughLift: number;
     baseRoughGain: number;
+    baseRoughLift: number;
     baseColorAmount: number;
     baseColorGamma: number;
-    // Imperfection1: Micro-Scratches
+    baseColorGain: number;
+    baseColorLift: number;
+    // Layer 2 — Imperfection1: Scratches
     scratchAmount: number;
     scratchScale: number;
+    scratchMaskGamma: number;
     scratchBumpAmount: number;
     scratchRoughAmount: number;
+    scratchRoughGamma: number;
+    scratchRoughGain: number;
+    scratchRoughLift: number;
     scratchColorAmount: number;
     scratchColorGamma: number;
-    // Imperfection2: Smudges / Handling Breakup
+    scratchColorGain: number;
+    scratchColorLift: number;
+    // Layer 3 — Imperfection2: Smudges
     smudgeAmount: number;
     smudgeScale: number;
+    smudgeMaskGamma: number;
+    smudgeBumpAmount: number;
+    smudgeRoughAmount: number;
+    smudgeRoughGamma: number;
+    smudgeRoughGain: number;
+    smudgeRoughLift: number;
     smudgeColorAmount: number;
     smudgeColorGamma: number;
-    smudgeRoughAmount: number;
-    // Procedural: Macro Cardboard Undulation
+    smudgeColorGain: number;
+    smudgeColorLift: number;
+    // Layer 4 — Procedural: Board Warp (GPU zero-tiling)
     procAmount: number;
     procScale: number;
-    procGamma: number;
+    procMaskGamma: number;
     procBumpAmount: number;
     procRoughAmount: number;
+    procRoughGamma: number;
+    procRoughGain: number;
+    procRoughLift: number;
     procColorAmount: number;
     procColorGamma: number;
+    procColorGain: number;
+    procColorLift: number;
 }
 
 export const DEFAULT_MATERIAL_SETTINGS: MaterialSettings = {
@@ -45,32 +67,58 @@ export const DEFAULT_MATERIAL_SETTINGS: MaterialSettings = {
     lidTextureScale: 0.5,
     debossBumpScale: 4.0,
     debossBlurPx: 2.5,
+    // Paper Grain
     baseAmount: 1.0,
     baseScale: 1.5,
+    baseMaskGamma: 1.0,
     baseNormalAmount: 0.22,
+    baseRoughAmount: 1.0,
     baseRoughGamma: 1.0,
-    baseRoughLift: 0.0,
     baseRoughGain: 0.9,
-    baseColorAmount: 0.10,
+    baseRoughLift: 0.0,
+    baseColorAmount: 0.1,
     baseColorGamma: 1.0,
+    baseColorGain: 1.0,
+    baseColorLift: 0.0,
+    // Scratches
     scratchAmount: 1.0,
     scratchScale: 1.5,
+    scratchMaskGamma: 1.0,
     scratchBumpAmount: -0.14,
     scratchRoughAmount: 0.18,
+    scratchRoughGamma: 1.4,
+    scratchRoughGain: 1.0,
+    scratchRoughLift: 0.0,
     scratchColorAmount: 0.04,
     scratchColorGamma: 1.0,
+    scratchColorGain: 1.0,
+    scratchColorLift: 0.0,
+    // Smudges
     smudgeAmount: 1.0,
-    smudgeScale: 2.0,
-    smudgeColorAmount: 0.22,
-    smudgeColorGamma: 1.1,
-    smudgeRoughAmount: 0.24,
+    smudgeScale: 3.0,
+    smudgeMaskGamma: 1.0,
+    smudgeBumpAmount: 0.0,
+    smudgeRoughAmount: 0.38,
+    smudgeRoughGamma: 1.25,
+    smudgeRoughGain: 1.0,
+    smudgeRoughLift: 0.0,
+    smudgeColorAmount: 1.0,
+    smudgeColorGamma: 1.16,
+    smudgeColorGain: 1.0,
+    smudgeColorLift: 0.0,
+    // Board Warp
     procAmount: 1.0,
-    procScale: 1.0,
-    procGamma: 1.25,
-    procBumpAmount: 0.12,
-    procRoughAmount: 0.05,
-    procColorAmount: 0.0,
-    procColorGamma: 1.0,
+    procScale: 0.5,
+    procMaskGamma: 3.0,
+    procBumpAmount: 0.02,
+    procRoughAmount: 0.0,
+    procRoughGamma: 1.0,
+    procRoughGain: 1.0,
+    procRoughLift: 0.0,
+    procColorAmount: 0.5,
+    procColorGamma: 0.3,
+    procColorGain: 1.0,
+    procColorLift: 0.0,
 };
 
 const FULL_SIZE = 2048;
@@ -333,7 +381,12 @@ export class KraftSurfaceComposer {
 
         this.normalTex = makeTex(this.normalCanvas, false, true);
         this.roughnessTex = makeTex(this.roughCanvas, false, true);
-        this.albedoModTex = makeTex(this.albedoCanvas, true, true);
+        // Linear 0.5-centered albedo modulation (0.5 = 1.0x neutral, <0.5 darkens, >0.5 brightens up to 2x)
+        this.albedoCanvas.getContext('2d')!.fillStyle = 'rgb(128,128,128)';
+        this.albedoCanvas.getContext('2d')!.fillRect(0, 0, FULL_SIZE, FULL_SIZE);
+        this.bakedAlbedoCanvas.getContext('2d')!.fillStyle = 'rgb(128,128,128)';
+        this.bakedAlbedoCanvas.getContext('2d')!.fillRect(0, 0, FULL_SIZE, FULL_SIZE);
+        this.albedoModTex = makeTex(this.albedoCanvas, false, true);
 
         this.designNormalTex = makeTex(this.normalCanvas, false, true);
         (this.designNormalTex as any).channel = 1;
@@ -342,7 +395,7 @@ export class KraftSurfaceComposer {
 
         this.bakedNormalTex = makeTex(this.bakedNormalCanvas, false, true);
         this.bakedRoughnessTex = makeTex(this.bakedRoughCanvas, false, true);
-        this.bakedAlbedoModTex = makeTex(this.bakedAlbedoCanvas, true, true);
+        this.bakedAlbedoModTex = makeTex(this.bakedAlbedoCanvas, false, true);
 
         this.lidNormalTex = makeTex(this.lidNormalCanvas, false, false);
         this.lidRoughnessTex = makeTex(this.lidRoughCanvas, false, false);
@@ -708,30 +761,45 @@ export class KraftSurfaceComposer {
         const smudgeAmt = clamp01(settings.smudgeAmount);
         const procAmt = clamp01(settings.procAmount);
 
-        const colScaleFactor = isDarkSubstrate ? 0.16 : 0.09;
-
+        const baseMaskInvG = 1.0 / Math.max(0.05, settings.baseMaskGamma ?? 1.0);
         const baseNormAmt = settings.baseNormalAmount * baseAmt;
-        const baseColAmt = settings.baseColorAmount * baseAmt * colScaleFactor;
-        const baseColGamma = Math.max(0.2, settings.baseColorGamma);
+        const baseRoughAmt = clamp01((settings.baseRoughAmount ?? 1.0) * baseAmt);
+        const baseRoughInvG = 1.0 / Math.max(0.05, settings.baseRoughGamma ?? 1.0);
+        const baseRoughGain = settings.baseRoughGain ?? 1.0;
+        const baseRoughLift = settings.baseRoughLift ?? 0.0;
+        const baseColAmt = clamp01(settings.baseColorAmount * baseAmt);
+        const baseColInvG = 1.0 / Math.max(0.05, settings.baseColorGamma ?? 1.0);
+        const baseColGain = settings.baseColorGain ?? 1.0;
+        const baseColLift = settings.baseColorLift ?? 0.0;
 
+        const scratchMaskInvG = 1.0 / Math.max(0.05, settings.scratchMaskGamma ?? 1.0);
         const scratchBump = settings.scratchBumpAmount * 1.45 * scratchAmt;
-        const scratchRough = settings.scratchRoughAmount * scratchAmt;
-        const scratchColAmt = settings.scratchColorAmount * scratchAmt * colScaleFactor;
-        const scratchColGamma = Math.max(0.2, settings.scratchColorGamma);
+        const scratchRoughAmt = clamp01(settings.scratchRoughAmount * scratchAmt);
+        const scratchRoughInvG = 1.0 / Math.max(0.05, settings.scratchRoughGamma ?? 1.0);
+        const scratchRoughGain = settings.scratchRoughGain ?? 1.0;
+        const scratchRoughLift = settings.scratchRoughLift ?? 0.0;
+        const scratchColAmt = clamp01(settings.scratchColorAmount * scratchAmt);
+        const scratchColInvG = 1.0 / Math.max(0.05, settings.scratchColorGamma ?? 1.0);
+        const scratchColGain = settings.scratchColorGain ?? 1.0;
+        const scratchColLift = settings.scratchColorLift ?? 0.0;
 
-        const smudgeRough = settings.smudgeRoughAmount * smudgeAmt;
-        const smudgeColAmt = settings.smudgeColorAmount * smudgeAmt * colScaleFactor;
-        const smudgeColGamma = Math.max(0.2, settings.smudgeColorGamma);
+        const smudgeMaskInvG = 1.0 / Math.max(0.05, settings.smudgeMaskGamma ?? 1.0);
+        const smudgeBump = (settings.smudgeBumpAmount ?? 0.0) * 1.45 * smudgeAmt;
+        const smudgeRoughAmt = clamp01(settings.smudgeRoughAmount * smudgeAmt);
+        const smudgeRoughInvG = 1.0 / Math.max(0.05, settings.smudgeRoughGamma ?? 1.0);
+        const smudgeRoughGain = settings.smudgeRoughGain ?? 1.0;
+        const smudgeRoughLift = settings.smudgeRoughLift ?? 0.0;
+        const smudgeColAmt = clamp01(settings.smudgeColorAmount * smudgeAmt);
+        const smudgeColInvG = 1.0 / Math.max(0.05, settings.smudgeColorGamma ?? 1.0);
+        const smudgeColGain = settings.smudgeColorGain ?? 1.0;
+        const smudgeColLift = settings.smudgeColorLift ?? 0.0;
 
-        const procBump = settings.procBumpAmount * 6.5 * procAmt;
-        const procGamma = Math.max(0.2, settings.procGamma);
-        const procRough = settings.procRoughAmount * procAmt;
-        const procColAmt = settings.procColorAmount * procAmt * colScaleFactor;
-        const procColGamma = Math.max(0.2, settings.procColorGamma);
-
-        const roughGamma = Math.max(0.2, settings.baseRoughGamma);
-        const roughLift = settings.baseRoughLift;
-        const roughGain = settings.baseRoughGain;
+        const applyCC = (val: number, invG: number, gain: number, lift: number, mask: number) => {
+            if (mask <= 0.0005) return val;
+            const gVal = invG === 1.0 ? val : Math.pow(Math.max(0.001, val), invG);
+            const corr = clamp01(gVal * gain + lift);
+            return val + (corr - val) * mask;
+        };
 
         const invS = 1 / S;
         const step = srcS / S;
@@ -766,42 +834,41 @@ export class KraftSurfaceComposer {
                     ny += ((avgG / 255) * 2 - 1) * baseNormAmt;
                 }
 
-                // 2. Imperfection1 Scratches (finite-difference bump + roughness + color)
-                let scratchVal = 0;
-                if (sc && (Math.abs(scratchBump) > 0.0005 || scratchRough > 0.0005 || scratchColAmt > 0.0005)) {
+                // 2. Imperfection1 Scratches (mask-gamma shaped finite-difference bump)
+                let scratchMask = 0;
+                if (sc && (Math.abs(scratchBump) > 0.0005 || scratchRoughAmt > 0.0005 || scratchColAmt > 0.0005)) {
                     const su = u * scratchFreq;
                     const sv = v * scratchFreq;
-                    scratchVal = sampleGrayBilinearWrap(sc, srcS, su, sv);
+                    const sRaw = sampleGrayBilinearWrap(sc, srcS, su, sv);
+                    scratchMask = scratchMaskInvG === 1.0 ? sRaw : Math.pow(Math.max(0.001, sRaw), scratchMaskInvG);
                     if (Math.abs(scratchBump) > 0.0005) {
                         const sxR = sampleGrayBilinearWrap(sc, srcS, su + invS * scratchFreq, sv);
                         const syD = sampleGrayBilinearWrap(sc, srcS, su, sv + invS * scratchFreq);
-                        nx += (scratchVal - sxR) * scratchBump;
-                        ny += (scratchVal - syD) * scratchBump;
+                        const mR = scratchMaskInvG === 1.0 ? sxR : Math.pow(Math.max(0.001, sxR), scratchMaskInvG);
+                        const mD = scratchMaskInvG === 1.0 ? syD : Math.pow(Math.max(0.001, syD), scratchMaskInvG);
+                        nx += (scratchMask - mR) * scratchBump;
+                        ny += (scratchMask - mD) * scratchBump;
                     }
                 }
 
-                // 3. Procedural Macro Cardboard Undulation
-                let procVal = 0.5;
-                if (Math.abs(procBump) > 0.0005 || procRough > 0.0005 || procColAmt > 0.0005) {
-                    const pu = u * procFreq;
-                    const pv = v * procFreq;
-                    procVal = sampleFloatWrap(pn, NOISE_SIZE, pu, pv);
-                    if (Math.abs(procBump) > 0.0005) {
-                        const dP = invS * procFreq * 1.5;
-                        const pLVal = sampleFloatWrap(pn, NOISE_SIZE, pu - dP, pv);
-                        const pRVal = sampleFloatWrap(pn, NOISE_SIZE, pu + dP, pv);
-                        const pUVal = sampleFloatWrap(pn, NOISE_SIZE, pu, pv - dP);
-                        const pDVal = sampleFloatWrap(pn, NOISE_SIZE, pu, pv + dP);
-                        const pL = procGamma === 1.0 ? pLVal : Math.pow(pLVal, procGamma);
-                        const pR = procGamma === 1.0 ? pRVal : Math.pow(pRVal, procGamma);
-                        const pU = procGamma === 1.0 ? pUVal : Math.pow(pUVal, procGamma);
-                        const pD = procGamma === 1.0 ? pDVal : Math.pow(pDVal, procGamma);
-                        nx += (pL - pR) * procBump;
-                        ny += (pU - pD) * procBump;
+                // 3. Imperfection2 Smudges (mask-gamma shaped optional bump)
+                let smudgeMask = 0;
+                if (sm && (Math.abs(smudgeBump) > 0.0005 || smudgeRoughAmt > 0.0005 || smudgeColAmt > 0.0005)) {
+                    const mu = u * smudgeFreq;
+                    const mv = v * smudgeFreq;
+                    const mRaw = sampleGrayBilinearWrap(sm, srcS, mu, mv);
+                    smudgeMask = smudgeMaskInvG === 1.0 ? mRaw : Math.pow(Math.max(0.001, mRaw), smudgeMaskInvG);
+                    if (Math.abs(smudgeBump) > 0.0005) {
+                        const mxR = sampleGrayBilinearWrap(sm, srcS, mu + invS * smudgeFreq, mv);
+                        const myD = sampleGrayBilinearWrap(sm, srcS, mu, mv + invS * smudgeFreq);
+                        const rR = smudgeMaskInvG === 1.0 ? mxR : Math.pow(Math.max(0.001, mxR), smudgeMaskInvG);
+                        const rD = smudgeMaskInvG === 1.0 ? myD : Math.pow(Math.max(0.001, myD), smudgeMaskInvG);
+                        nx += (smudgeMask - rR) * smudgeBump;
+                        ny += (smudgeMask - rD) * smudgeBump;
                     }
                 }
 
-                // Normalize tangent-space normal (Math.sqrt is 4-6x faster than Math.hypot in Firefox/SpiderMonkey)
+                // Normalize tangent-space normal
                 const n2 = nx * nx + ny * ny;
                 const nz = Math.sqrt(n2 < 0.96 ? 1 - n2 : 0.04);
                 const invLen = 1 / Math.sqrt(n2 + nz * nz);
@@ -810,35 +877,25 @@ export class KraftSurfaceComposer {
                 nd[idx + 2] = ((nz * invLen * 0.5 + 0.5) * 255 + 0.5) | 0;
                 nd[idx + 3] = 255;
 
-                // 4. Roughness composite: Base1 CC + Imperfection1 Scratches + Imperfection2 Smudges + Procedural
+                // 4. Unified Sequential Roughness ColorCorrect + Mask Mix (Layers 1 -> 2 -> 3)
                 let rBase = baseRoughness;
-                let baseRawR = 0.5;
-                if (br && (baseAmt > 0.0005)) {
+                let baseMask = 0;
+                if (br && (baseRoughAmt > 0.0005 || baseColAmt > 0.0005)) {
                     const i00 = (rowB0 + bx0) * 4;
                     const i10 = (rowB0 + bx1) * 4;
                     const i01 = (rowB1 + bx0) * 4;
                     const i11 = (rowB1 + bx1) * 4;
-                    baseRawR = (br[i00] + br[i10] + br[i01] + br[i11]) * (0.25 / 255);
-                    const rPow = roughGamma === 1.0 ? baseRawR : Math.pow(baseRawR, roughGamma);
-                    const ccR = clamp01(rPow * roughGain + roughLift);
-                    const texturedR = clamp01(baseRoughness * (0.72 + ccR * 0.42));
-                    rBase = baseRoughness + (texturedR - baseRoughness) * baseAmt;
+                    const bRaw = (br[i00] + br[i10] + br[i01] + br[i11]) * (0.25 / 255);
+                    baseMask = baseMaskInvG === 1.0 ? bRaw : Math.pow(Math.max(0.001, bRaw), baseMaskInvG);
                 }
-
-                let smudgeVal = 0.5;
-                if (sm && (smudgeRough > 0.0005 || smudgeColAmt > 0.0005)) {
-                    smudgeVal = sampleGrayBilinearWrap(sm, srcS, u * smudgeFreq, v * smudgeFreq);
-                    if (smudgeRough > 0.0005) {
-                        rBase = clamp01(rBase + (smudgeVal - 0.5) * smudgeRough * 0.45);
-                    }
+                if (br && baseRoughAmt > 0.0005) {
+                    rBase = applyCC(rBase, baseRoughInvG, baseRoughGain, baseRoughLift, clamp01(baseMask * baseRoughAmt));
                 }
-
-                if (scratchVal > 0.05 && scratchRough > 0.0005) {
-                    rBase = clamp01(rBase + scratchVal * scratchRough * 0.35);
+                if (sc && scratchRoughAmt > 0.0005) {
+                    rBase = applyCC(rBase, scratchRoughInvG, scratchRoughGain, scratchRoughLift, clamp01(scratchMask * scratchRoughAmt));
                 }
-
-                if (procRough > 0.0005) {
-                    rBase = clamp01(rBase + (procVal - 0.5) * procRough * 0.45);
+                if (sm && smudgeRoughAmt > 0.0005) {
+                    rBase = applyCC(rBase, smudgeRoughInvG, smudgeRoughGain, smudgeRoughLift, clamp01(smudgeMask * smudgeRoughAmt));
                 }
 
                 const rByte = Math.round(clamp01(rBase) * 255);
@@ -847,25 +904,19 @@ export class KraftSurfaceComposer {
                 rd[idx + 2] = rByte;
                 rd[idx + 3] = 255;
 
-                // 5. Color / Albedo Modulation across all 4 layers
-                let colMul = 1.0;
+                // 5. Unified Sequential Albedo ColorCorrect + Mask Mix (Layers 1 -> 2 -> 3)
+                // Encoded around 0.5 linear (= 1.0x multiplier in shader) so gamma > 1 / gain > 1 genuinely brighten up to 2x.
+                let col = 0.5;
                 if (br && baseColAmt > 0.0005) {
-                    const bc = Math.pow(clamp01(baseRawR), baseColGamma);
-                    colMul *= clamp01(1.0 + (bc - 0.5) * 2.0 * baseColAmt);
+                    col = applyCC(col, baseColInvG, baseColGain, baseColLift, clamp01(baseMask * baseColAmt));
                 }
                 if (sc && scratchColAmt > 0.0005) {
-                    const scC = Math.pow(clamp01(scratchVal), scratchColGamma);
-                    colMul *= clamp01(1.0 + scC * scratchColAmt * 1.4);
+                    col = applyCC(col, scratchColInvG, scratchColGain, scratchColLift, clamp01(scratchMask * scratchColAmt));
                 }
                 if (sm && smudgeColAmt > 0.0005) {
-                    const smC = Math.pow(clamp01(smudgeVal), smudgeColGamma);
-                    colMul *= clamp01(1.0 + (smC - 0.5) * 2.0 * smudgeColAmt);
+                    col = applyCC(col, smudgeColInvG, smudgeColGain, smudgeColLift, clamp01(smudgeMask * smudgeColAmt));
                 }
-                if (procColAmt > 0.0005) {
-                    const pc = Math.pow(clamp01(procVal), procColGamma);
-                    colMul *= clamp01(1.0 + (pc - 0.5) * 2.0 * procColAmt);
-                }
-                const aByte = Math.round(clamp01(colMul) * 255);
+                const aByte = Math.round(clamp01(col) * 255);
                 ad[idx] = aByte;
                 ad[idx + 1] = aByte;
                 ad[idx + 2] = aByte;
