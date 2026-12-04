@@ -35,7 +35,7 @@ try {
 } catch {
     // Fallback if git metadata is unavailable
 }
-const versionLabel = `v0.1.${gitCommitCount} · ${gitShortHash}`;
+const versionLabel = `v0.2.${gitCommitCount} · ${gitShortHash}`;
 
 const title = isStudio
     ? 'Paco Verpakkingen — Internal Studio Configurator'
@@ -567,9 +567,9 @@ const keywords =
                                 >▶</button>
                                 <label
                                     for="paco-lid-slider"
-                                    data-i18n-nl="Deksel"
-                                    data-i18n-en="Lid"
-                                >Deksel</label>
+                                    data-i18n-nl="Uitvouwen"
+                                    data-i18n-en="Unfold"
+                                >Uitvouwen</label>
                                 <input
                                     type="range"
                                     id="paco-lid-slider"
@@ -606,17 +606,41 @@ const keywords =
                         </div>
                         <div class="vp-top-actions">
                             {canLighting && (
-                                <button
-                                    type="button"
-                                    class="vp-btn"
-                                    id="paco-lighting-toggle"
-                                    aria-expanded="false"
-                                    aria-controls="paco-lighting-popover"
-                                    data-i18n-nl="Belichting"
-                                    data-i18n-en="Lighting"
-                                >
-                                    Belichting
-                                </button>
+                                <>
+                                    <button
+                                        type="button"
+                                        class="vp-btn"
+                                        id="paco-lighting-toggle"
+                                        aria-expanded="false"
+                                        aria-controls="paco-lighting-popover"
+                                        data-i18n-nl="Belichting"
+                                        data-i18n-en="Lighting"
+                                    >
+                                        Belichting
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="vp-btn"
+                                        id="paco-material-toggle"
+                                        aria-expanded="false"
+                                        aria-controls="paco-material-popover"
+                                        data-i18n-nl="Materiaal"
+                                        data-i18n-en="Material"
+                                    >
+                                        Materiaal
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="vp-btn"
+                                        id="paco-fx-toggle"
+                                        aria-expanded="false"
+                                        aria-controls="paco-fx-popover"
+                                        data-i18n-nl="Post-FX"
+                                        data-i18n-en="Post-FX"
+                                    >
+                                        Post-FX
+                                    </button>
+                                </>
                             )}
                             <button type="button" class="vp-btn" id="paco-reset-camera">
                                 Reset Camera
@@ -665,38 +689,38 @@ const keywords =
                             </label>
                             <label class="lighting-slider-row">
                                 <span class="ls-meta">
-                                    <span data-i18n-nl="Key Intensiteit" data-i18n-en="Key Intensity">Key Intensiteit</span>
-                                    <strong id="paco-light-key-val">1.42</strong>
+                                    <span data-i18n-nl="Key Exposure (EV)" data-i18n-en="Key Exposure (EV)">Key Exposure (EV)</span>
+                                    <strong id="paco-light-key-val">+0.64 EV</strong>
                                 </span>
-                                <input type="range" id="paco-light-key" min="0.2" max="3.5" step="0.02" value="1.42" />
+                                <input type="range" id="paco-light-key" min="-4.0" max="3.0" step="0.05" value="0.64" />
                             </label>
                             <label class="lighting-slider-row">
                                 <span class="ls-meta">
-                                    <span data-i18n-nl="Fill / Ambient" data-i18n-en="Fill / Ambient">Fill / Ambient</span>
-                                    <strong id="paco-light-fill-val">0.34</strong>
+                                    <span data-i18n-nl="Fill / Ambient (EV)" data-i18n-en="Fill / Ambient (EV)">Fill / Ambient (EV)</span>
+                                    <strong id="paco-light-fill-val">-1.12 EV</strong>
                                 </span>
-                                <input type="range" id="paco-light-fill" min="0.05" max="1.5" step="0.02" value="0.34" />
+                                <input type="range" id="paco-light-fill" min="-4.0" max="3.0" step="0.05" value="-1.12" />
                             </label>
                             <label class="lighting-slider-row">
                                 <span class="ls-meta">
-                                    <span>Environment / IBL</span>
-                                    <strong id="paco-light-env-val">0.42</strong>
+                                    <span>Environment / IBL (EV)</span>
+                                    <strong id="paco-light-env-val">-0.84 EV</strong>
                                 </span>
-                                <input type="range" id="paco-light-env" min="0" max="1.5" step="0.02" value="0.42" />
+                                <input type="range" id="paco-light-env" min="-4.0" max="3.0" step="0.05" value="-0.84" />
                             </label>
                             <label class="lighting-slider-row">
                                 <span class="ls-meta">
-                                    <span>Rim Light</span>
-                                    <strong id="paco-light-rim-val">0.48</strong>
+                                    <span>Rim Light (EV)</span>
+                                    <strong id="paco-light-rim-val">-0.89 EV</strong>
                                 </span>
-                                <input type="range" id="paco-light-rim" min="0" max="1.5" step="0.02" value="0.48" />
+                                <input type="range" id="paco-light-rim" min="-4.0" max="3.0" step="0.05" value="-0.89" />
                             </label>
                             <label class="lighting-slider-row">
                                 <span class="ls-meta">
-                                    <span data-i18n-nl="Belichting (Exposure)" data-i18n-en="Exposure">Belichting (Exposure)</span>
-                                    <strong id="paco-light-exposure-val">0.94</strong>
+                                    <span data-i18n-nl="Camera Exposure" data-i18n-en="Camera Exposure">Camera Exposure</span>
+                                    <strong id="paco-light-exposure-val">1.03</strong>
                                 </span>
-                                <input type="range" id="paco-light-exposure" min="0.6" max="1.5" step="0.01" value="0.94" />
+                                <input type="range" id="paco-light-exposure" min="0.6" max="1.5" step="0.01" value="1.03" />
                             </label>
                             <label class="lighting-slider-row">
                                 <span class="ls-meta">
@@ -737,77 +761,386 @@ const keywords =
                                     <button type="button" class="bg-swatch-btn" data-paco-bg-swatch="#2b2d31" title="Dark Studio (#2b2d31)" style="background:#2b2d31;"></button>
                                 </div>
                             </div>
+                        </div>
+                    </div>
 
-                            <div class="lighting-fx-section">
-                                <div class="lighting-fx-head">
-                                    <span>Post-Processing / FX</span>
-                                    <span class="fx-mode-pill" id="paco-fx-mode-badge">WebGPU</span>
-                                </div>
-                                <div class="fx-toggle-grid">
-                                    <label class="fx-check-row">
-                                        <input type="checkbox" id="paco-fx-gtao" checked />
-                                        <span>WebGPU GTAO</span>
-                                    </label>
-                                    <label class="fx-check-row">
-                                        <input type="checkbox" id="paco-fx-smaa" checked />
-                                        <span>SMAA</span>
-                                    </label>
-                                    <label class="fx-check-row">
-                                        <input type="checkbox" id="paco-fx-bloom" checked />
-                                        <span>Foil Bloom</span>
-                                    </label>
-                                    <label class="fx-check-row">
-                                        <input type="checkbox" id="paco-fx-grain" />
-                                        <span>Film Grain</span>
-                                    </label>
-                                    <label class="fx-check-row">
-                                        <input type="checkbox" id="paco-fx-ca" />
-                                        <span data-i18n-nl="Chrom. Aberratie" data-i18n-en="Chromatic Aberration">Chrom. Aberratie</span>
-                                    </label>
-                                </div>
+                    <!-- Collapsible Studio Material Popover (closed by default, mutually exclusive) -->
+                    <div class="lighting-popover" id="paco-material-popover" hidden>
+                        <div class="lighting-popover__head">
+                            <span
+                                class="lighting-popover__title"
+                                data-i18n-nl="Materiaal &amp; Oppervlak"
+                                data-i18n-en="Material &amp; Surface"
+                            >Materiaal &amp; Oppervlak</span>
+                            <div class="lighting-popover__head-actions">
+                                <button
+                                    type="button"
+                                    class="lighting-mini-btn"
+                                    id="paco-mat-copy"
+                                    title="Copy calibrated defaults JSON"
+                                    data-i18n-nl="Kopieer"
+                                    data-i18n-en="Copy"
+                                >Kopieer</button>
+                                <button
+                                    type="button"
+                                    class="lighting-mini-btn"
+                                    id="paco-mat-reset"
+                                    data-i18n-nl="Reset"
+                                    data-i18n-en="Reset"
+                                >Reset</button>
+                                <button
+                                    type="button"
+                                    class="lighting-mini-btn close"
+                                    id="paco-material-close"
+                                    aria-label="Close material panel"
+                                >✕</button>
+                            </div>
+                        </div>
+                        <div class="material-global-section">
+                            <div class="material-section-label" data-i18n-nl="Hoofdmateriaal" data-i18n-en="Main Material">Main Material</div>
+                            <div class="lighting-preset-grid" role="group" aria-label="Texture source mode" style="grid-template-columns: 1fr 1fr auto auto; gap: 4px; margin-bottom: 10px;">
+                                <button type="button" class="lighting-preset-btn active" id="paco-mat-mode-live" data-paco-tex-mode="live">Live</button>
+                                <button type="button" class="lighting-preset-btn" id="paco-mat-mode-baked" data-paco-tex-mode="baked" disabled title="Click Bake first (or drop kraft_baked_*.webp in public/textures/paco/)">Baked</button>
+                                <button type="button" class="lighting-mini-btn" id="paco-mat-bake" title="Bake current 4-layer look into a universal 2K tile set">Bake</button>
+                                <button type="button" class="lighting-mini-btn" id="paco-mat-dl-baked" hidden title="Download kraft_baked_*.webp files for public/textures/paco/">Save</button>
+                            </div>
+                            <div class="lighting-sliders">
                                 <label class="lighting-slider-row">
                                     <span class="ls-meta">
-                                        <span>Foil Bloom</span>
-                                        <strong id="paco-fx-bloom-val">0.12</strong>
+                                        <span>Paper Sheen</span>
+                                        <strong id="paco-mat-sheen-val">0.38</strong>
                                     </span>
-                                    <input type="range" id="paco-fx-bloom-strength" min="0" max="0.5" step="0.01" value="0.12" />
+                                    <input type="range" id="paco-mat-sheen" min="0" max="1.0" step="0.02" value="0.38" />
                                 </label>
                                 <label class="lighting-slider-row">
                                     <span class="ls-meta">
-                                        <span>Bloom Threshold</span>
-                                        <strong id="paco-fx-bloom-thresh-val">0.92</strong>
-                                    </span>
-                                    <input type="range" id="paco-fx-bloom-threshold" min="0.5" max="1.2" step="0.01" value="0.92" />
-                                </label>
-                                <label class="lighting-slider-row">
-                                    <span class="ls-meta">
-                                        <span>Film Grain</span>
-                                        <strong id="paco-fx-grain-val">0.00</strong>
-                                    </span>
-                                    <input type="range" id="paco-fx-grain-strength" min="0" max="0.5" step="0.01" value="0" />
-                                </label>
-                                <label class="lighting-slider-row">
-                                    <span class="ls-meta">
-                                        <span>Chromatic Aberration</span>
-                                        <strong id="paco-fx-ca-val">0.00</strong>
-                                    </span>
-                                    <input type="range" id="paco-fx-ca-strength" min="0" max="1" step="0.02" value="0" />
-                                </label>
-                                <label class="lighting-slider-row">
-                                    <span class="ls-meta">
-                                        <span data-i18n-nl="Randafwerking / Edge Rounding" data-i18n-en="Edge Rounding">Randafwerking / Edge Rounding</span>
+                                        <span data-i18n-nl="Deksel Randafwerking" data-i18n-en="Lid Edge Rounding">Lid Edge Rounding</span>
                                         <strong id="paco-light-edge-bevel-val">0.45</strong>
                                     </span>
                                     <input type="range" id="paco-light-edge-bevel" min="0" max="1" step="0.01" value="0.45" />
                                 </label>
                                 <label class="lighting-slider-row">
                                     <span class="ls-meta">
-                                        <span data-i18n-nl="Straal / Bevel Radius (mm)" data-i18n-en="Bevel Radius (mm)">Straal / Bevel Radius (mm)</span>
+                                        <span data-i18n-nl="Straal / Bevel Radius (mm)" data-i18n-en="Bevel Radius (mm)">Bevel Radius (mm)</span>
                                         <strong id="paco-light-bevel-radius-val">0.8 mm</strong>
                                     </span>
                                     <input type="range" id="paco-light-bevel-radius" min="0" max="3" step="0.05" value="0.8" />
                                 </label>
                             </div>
+                        </div>
+
+                        <div class="material-global-section" style="margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(15, 23, 42, 0.08);">
+                            <div class="material-section-label" data-i18n-nl="Ontwerp (Design)" data-i18n-en="Design Controls">Design Controls</div>
+                            <div class="lighting-sliders">
+                                <label class="lighting-slider-row">
+                                    <span class="ls-meta">
+                                        <span data-i18n-nl="Ontwerp Oppervlak Schaal" data-i18n-en="Design Texture Scale">Design Texture Scale</span>
+                                        <strong id="paco-mat-lid-scale-val">50%</strong>
+                                    </span>
+                                    <input type="range" id="paco-mat-lid-scale" min="0" max="1.0" step="0.02" value="0.5" />
+                                </label>
+                                <label class="lighting-slider-row">
+                                    <span class="ls-meta">
+                                        <span data-i18n-nl="Diepdruk Diepte (Normal)" data-i18n-en="Deboss Depth">Deboss Depth</span>
+                                        <strong id="paco-mat-deboss-bump-val">4.00</strong>
+                                    </span>
+                                    <input type="range" id="paco-mat-deboss-bump" min="0" max="6.0" step="0.05" value="4.0" />
+                                </label>
+                                <label class="lighting-slider-row">
+                                    <span class="ls-meta">
+                                        <span data-i18n-nl="Diepdruk Randvervaging" data-i18n-en="Deboss Edge Blur">Deboss Edge Blur</span>
+                                        <strong id="paco-mat-deboss-blur-val">2.5 px</strong>
+                                    </span>
+                                    <input type="range" id="paco-mat-deboss-blur" min="1" max="14" step="0.5" value="2.5" />
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="material-layers-section">
+                            <div class="material-section-label" data-i18n-nl="Laaginstellingen (4)" data-i18n-en="Layer Controls (4)">Layer Controls (4)</div>
+                            <div class="lighting-preset-grid material-layer-tabs" role="tablist" aria-label="Material shader layers">
+                                <button type="button" class="lighting-preset-btn active" role="tab" aria-selected="true" data-paco-mat-tab="base1">Paper Grain</button>
+                                <button type="button" class="lighting-preset-btn" role="tab" aria-selected="false" data-paco-mat-tab="imp1">Scratches</button>
+                                <button type="button" class="lighting-preset-btn" role="tab" aria-selected="false" data-paco-mat-tab="imp2">Smudges</button>
+                                <button type="button" class="lighting-preset-btn" role="tab" aria-selected="false" data-paco-mat-tab="proc">Board Warp</button>
+                            </div>
+
+                            <div class="lighting-sliders" data-paco-mat-pane="base1">
+                                <label class="lighting-slider-row">
+                                    <span class="ls-meta">
+                                        <span>Amount (Paper Grain)</span>
+                                        <strong id="paco-mat-base-amt-val">1.00</strong>
+                                    </span>
+                                    <input type="range" id="paco-mat-base-amt" min="0" max="1.0" step="0.02" value="1.0" />
+                                </label>
+                                <label class="lighting-slider-row">
+                                    <span class="ls-meta">
+                                        <span>Scale (Cellulose)</span>
+                                        <strong id="paco-mat-base-scale-val">0.75</strong>
+                                    </span>
+                                    <input type="range" id="paco-mat-base-scale" min="0.25" max="3.0" step="0.25" value="0.75" />
+                                </label>
+                                <label class="lighting-slider-row">
+                                    <span class="ls-meta">
+                                        <span>Normal Amount</span>
+                                        <strong id="paco-mat-base-normal-val">0.50</strong>
+                                    </span>
+                                    <input type="range" id="paco-mat-base-normal" min="0" max="1.5" step="0.02" value="0.5" />
+                                </label>
+                                <label class="lighting-slider-row">
+                                    <span class="ls-meta">
+                                        <span>Rough CC · Gamma</span>
+                                        <strong id="paco-mat-base-rgamma-val">1.00</strong>
+                                    </span>
+                                    <input type="range" id="paco-mat-base-rgamma" min="0.3" max="2.5" step="0.02" value="1.0" />
+                                </label>
+                                <label class="lighting-slider-row">
+                                    <span class="ls-meta">
+                                        <span>Rough CC · Lift</span>
+                                        <strong id="paco-mat-base-rlift-val">0.00</strong>
+                                    </span>
+                                    <input type="range" id="paco-mat-base-rlift" min="-0.3" max="0.4" step="0.01" value="0.0" />
+                                </label>
+                                <label class="lighting-slider-row">
+                                    <span class="ls-meta">
+                                        <span>Rough CC · Gain</span>
+                                        <strong id="paco-mat-base-rgain-val">0.90</strong>
+                                    </span>
+                                    <input type="range" id="paco-mat-base-rgain" min="0.1" max="2.0" step="0.02" value="0.9" />
+                                </label>
+                                <label class="lighting-slider-row">
+                                    <span class="ls-meta">
+                                        <span>Color Effect · Amount</span>
+                                        <strong id="paco-mat-base-col-val">0.00</strong>
+                                    </span>
+                                    <input type="range" id="paco-mat-base-col" min="0" max="1.0" step="0.02" value="0.0" />
+                                </label>
+                                <label class="lighting-slider-row">
+                                    <span class="ls-meta">
+                                        <span>Color Effect · Gamma</span>
+                                        <strong id="paco-mat-base-cgamma-val">1.00</strong>
+                                    </span>
+                                    <input type="range" id="paco-mat-base-cgamma" min="0.3" max="2.5" step="0.02" value="1.0" />
+                                </label>
+                            </div>
+
+                        <div class="lighting-sliders" data-paco-mat-pane="imp1" hidden>
+                            <label class="lighting-slider-row">
+                                <span class="ls-meta">
+                                    <span>Amount (Scratches)</span>
+                                    <strong id="paco-mat-scratch-amt-val">1.00</strong>
+                                </span>
+                                <input type="range" id="paco-mat-scratch-amt" min="0" max="1.0" step="0.02" value="1.0" />
+                            </label>
+                            <label class="lighting-slider-row">
+                                <span class="ls-meta">
+                                    <span>Scratches · Scale</span>
+                                    <strong id="paco-mat-scratch-scale-val">1.00</strong>
+                                </span>
+                                <input type="range" id="paco-mat-scratch-scale" min="0.25" max="3.0" step="0.25" value="1.0" />
+                            </label>
+                            <label class="lighting-slider-row">
+                                <span class="ls-meta">
+                                    <span>Scratches · Bump Amount</span>
+                                    <strong id="paco-mat-scratch-bump-val">-0.35</strong>
+                                </span>
+                                <input type="range" id="paco-mat-scratch-bump" min="-1.0" max="1.0" step="0.02" value="-0.35" />
+                            </label>
+                            <label class="lighting-slider-row">
+                                <span class="ls-meta">
+                                    <span>Scratches · Rough Effect</span>
+                                    <strong id="paco-mat-scratch-rough-val">0.22</strong>
+                                </span>
+                                <input type="range" id="paco-mat-scratch-rough" min="0" max="1.0" step="0.02" value="0.22" />
+                            </label>
+                            <label class="lighting-slider-row">
+                                <span class="ls-meta">
+                                    <span>Color Effect · Amount</span>
+                                    <strong id="paco-mat-scratch-col-val">0.00</strong>
+                                </span>
+                                <input type="range" id="paco-mat-scratch-col" min="0" max="1.0" step="0.02" value="0.0" />
+                            </label>
+                            <label class="lighting-slider-row">
+                                <span class="ls-meta">
+                                    <span>Color Effect · Gamma</span>
+                                    <strong id="paco-mat-scratch-cgamma-val">1.00</strong>
+                                </span>
+                                <input type="range" id="paco-mat-scratch-cgamma" min="0.3" max="2.5" step="0.02" value="1.0" />
+                            </label>
+                        </div>
+
+                        <div class="lighting-sliders" data-paco-mat-pane="imp2" hidden>
+                            <label class="lighting-slider-row">
+                                <span class="ls-meta">
+                                    <span>Amount (Smudges)</span>
+                                    <strong id="paco-mat-smudge-amt-val">1.00</strong>
+                                </span>
+                                <input type="range" id="paco-mat-smudge-amt" min="0" max="1.0" step="0.02" value="1.0" />
+                            </label>
+                            <label class="lighting-slider-row">
+                                <span class="ls-meta">
+                                    <span>Smudges · Scale</span>
+                                    <strong id="paco-mat-smudge-scale-val">0.50</strong>
+                                </span>
+                                <input type="range" id="paco-mat-smudge-scale" min="0.25" max="3.0" step="0.25" value="0.5" />
+                            </label>
+                            <label class="lighting-slider-row">
+                                <span class="ls-meta">
+                                    <span>Color Effect · Amount</span>
+                                    <strong id="paco-mat-smudge-col-val">0.35</strong>
+                                </span>
+                                <input type="range" id="paco-mat-smudge-col" min="0" max="1.0" step="0.02" value="0.35" />
+                            </label>
+                            <label class="lighting-slider-row">
+                                <span class="ls-meta">
+                                    <span>Color Effect · Gamma</span>
+                                    <strong id="paco-mat-smudge-gamma-val">1.10</strong>
+                                </span>
+                                <input type="range" id="paco-mat-smudge-gamma" min="0.3" max="2.5" step="0.02" value="1.1" />
+                            </label>
+                            <label class="lighting-slider-row">
+                                <span class="ls-meta">
+                                    <span>Rough Effect · Amount</span>
+                                    <strong id="paco-mat-smudge-rough-val">0.32</strong>
+                                </span>
+                                <input type="range" id="paco-mat-smudge-rough" min="0" max="1.0" step="0.02" value="0.32" />
+                            </label>
+                        </div>
+
+                        <div class="lighting-sliders" data-paco-mat-pane="proc" hidden>
+                            <label class="lighting-slider-row">
+                                <span class="ls-meta">
+                                    <span>Amount (Board Warp)</span>
+                                    <strong id="paco-mat-proc-amt-val">1.00</strong>
+                                </span>
+                                <input type="range" id="paco-mat-proc-amt" min="0" max="1.0" step="0.02" value="1.0" />
+                            </label>
+                            <label class="lighting-slider-row">
+                                <span class="ls-meta">
+                                    <span>Board Warp · Scale</span>
+                                    <strong id="paco-mat-proc-scale-val">0.75</strong>
+                                </span>
+                                <input type="range" id="paco-mat-proc-scale" min="0.25" max="3.0" step="0.25" value="0.75" />
+                            </label>
+                            <label class="lighting-slider-row">
+                                <span class="ls-meta">
+                                    <span>Board Warp · Gamma</span>
+                                    <strong id="paco-mat-proc-gamma-val">1.50</strong>
+                                </span>
+                                <input type="range" id="paco-mat-proc-gamma" min="0.3" max="3.0" step="0.05" value="1.5" />
+                            </label>
+                            <label class="lighting-slider-row">
+                                <span class="ls-meta">
+                                    <span>Board Warp · Normal / Bump</span>
+                                    <strong id="paco-mat-proc-bump-val">0.12</strong>
+                                </span>
+                                <input type="range" id="paco-mat-proc-bump" min="-1.5" max="1.5" step="0.02" value="0.12" />
+                            </label>
+                            <label class="lighting-slider-row">
+                                <span class="ls-meta">
+                                    <span>Rough Effect · Amount</span>
+                                    <strong id="paco-mat-proc-rough-val">0.00</strong>
+                                </span>
+                                <input type="range" id="paco-mat-proc-rough" min="0" max="1.0" step="0.02" value="0.0" />
+                            </label>
+                            <label class="lighting-slider-row">
+                                <span class="ls-meta">
+                                    <span>Color Effect · Amount</span>
+                                    <strong id="paco-mat-proc-col-val">0.00</strong>
+                                </span>
+                                <input type="range" id="paco-mat-proc-col" min="0" max="1.0" step="0.02" value="0.0" />
+                            </label>
+                            <label class="lighting-slider-row">
+                                <span class="ls-meta">
+                                    <span>Color Effect · Gamma</span>
+                                    <strong id="paco-mat-proc-cgamma-val">1.00</strong>
+                                </span>
+                                <input type="range" id="paco-mat-proc-cgamma" min="0.3" max="2.5" step="0.02" value="1.0" />
+                            </label>
+                        </div>
+                        </div>
+                    </div>
+
+                    <!-- Collapsible Studio Post-Processing / FX Popover (closed by default, mutually exclusive) -->
+                    <div class="lighting-popover" id="paco-fx-popover" hidden>
+                        <div class="lighting-popover__head">
+                            <span class="lighting-popover__title">
+                                Post-Processing / FX
+                                <span class="fx-mode-pill" id="paco-fx-mode-badge">WebGPU</span>
+                            </span>
+                            <div class="lighting-popover__head-actions">
+                                <button
+                                    type="button"
+                                    class="lighting-mini-btn"
+                                    id="paco-fx-reset"
+                                    data-i18n-nl="Reset"
+                                    data-i18n-en="Reset"
+                                >Reset</button>
+                                <button
+                                    type="button"
+                                    class="lighting-mini-btn close"
+                                    id="paco-fx-close"
+                                    aria-label="Close Post-FX panel"
+                                >✕</button>
+                            </div>
+                        </div>
+                        <div class="lighting-sliders">
+                            <div class="fx-toggle-grid">
+                                <label class="fx-check-row">
+                                    <input type="checkbox" id="paco-fx-gtao" checked />
+                                    <span>GTAO</span>
+                                </label>
+                                <label class="fx-check-row">
+                                    <input type="checkbox" id="paco-fx-smaa" checked />
+                                    <span>SMAA</span>
+                                </label>
+                                <label class="fx-check-row">
+                                    <input type="checkbox" id="paco-fx-bloom" checked />
+                                    <span>Foil Bloom</span>
+                                </label>
+                                <label class="fx-check-row">
+                                    <input type="checkbox" id="paco-fx-grain" />
+                                    <span>Film Grain</span>
+                                </label>
+                                <label class="fx-check-row">
+                                    <input type="checkbox" id="paco-fx-ca" />
+                                    <span data-i18n-nl="Chrom. Aberratie" data-i18n-en="Chromatic Aberration">Chrom. Aberratie</span>
+                                </label>
+                            </div>
+                            <div class="material-section-label">GTAO Preset</div>
+                            <div class="lighting-preset-grid" role="group" aria-label="GTAO quality presets" style="grid-template-columns: repeat(3, 1fr);">
+                                <button type="button" class="lighting-preset-btn" data-paco-gtao-preset="subtle">Tight</button>
+                                <button type="button" class="lighting-preset-btn active" data-paco-gtao-preset="balanced">Balanced</button>
+                                <button type="button" class="lighting-preset-btn" data-paco-gtao-preset="deep">Deep</button>
+                            </div>
+                            <label class="lighting-slider-row">
+                                <span class="ls-meta">
+                                    <span>Foil Bloom</span>
+                                    <strong id="paco-fx-bloom-val">0.03</strong>
+                                </span>
+                                <input type="range" id="paco-fx-bloom-strength" min="0" max="0.5" step="0.01" value="0.03" />
+                            </label>
+                            <label class="lighting-slider-row">
+                                <span class="ls-meta">
+                                    <span>Bloom Threshold</span>
+                                    <strong id="paco-fx-bloom-thresh-val">0.92</strong>
+                                </span>
+                                <input type="range" id="paco-fx-bloom-threshold" min="0.5" max="1.2" step="0.01" value="0.92" />
+                            </label>
+                            <label class="lighting-slider-row">
+                                <span class="ls-meta">
+                                    <span>Film Grain</span>
+                                    <strong id="paco-fx-grain-val">0.00</strong>
+                                </span>
+                                <input type="range" id="paco-fx-grain-strength" min="0" max="0.5" step="0.01" value="0" />
+                            </label>
+                            <label class="lighting-slider-row">
+                                <span class="ls-meta">
+                                    <span>Chromatic Aberration</span>
+                                    <strong id="paco-fx-ca-val">0.00</strong>
+                                </span>
+                                <input type="range" id="paco-fx-ca-strength" min="0" max="1" step="0.02" value="0" />
+                            </label>
                         </div>
                     </div>
                     )}
@@ -843,12 +1176,20 @@ const keywords =
                     <div class="viewport-bottom-bar">
                         <span
                             class="orbit-hint"
-                            data-i18n-nl="Links slepen: Draaien · Rechts slepen: Verschuiven · Scroll: Zoom · Play / Schuif: Vouwen"
-                            data-i18n-en="Left-drag: Orbit · Right-drag: Pan · Scroll: Zoom · Play / Slider: Fold"
-                        >Links slepen: Draaien · Rechts slepen: Verschuiven · Scroll: Zoom · Play / Schuif: Vouwen</span>
+                            data-i18n-nl="Links slepen: Draaien · Rechts slepen: Verschuiven · Scroll: Zoom · Play / Schuif: Uitvouwen"
+                            data-i18n-en="Left-drag: Orbit · Right-drag: Pan · Scroll: Zoom · Play / Slider: Unfold"
+                        >Links slepen: Draaien · Rechts slepen: Verschuiven · Scroll: Zoom · Play / Schuif: Uitvouwen</span>
                         <div class="viewport-badges">
                             {isStudio && (
                                 <>
+                                    <span
+                                        class="status-pill perf-pill"
+                                        id="paco-perf-badge"
+                                        data-perf-state="ok"
+                                        title="Live 3D FPS, frame time, triangle count, and last texture/rig operation timing"
+                                    >
+                                        -- fps
+                                    </span>
                                     <span
                                         class="status-pill backend-pill"
                                         id="paco-backend-badge"
@@ -2415,6 +2756,19 @@ const keywords =
         border: 1px solid var(--paco-border);
         color: var(--paco-ink);
 
+        &.perf-pill {
+            font-variant-numeric: tabular-nums;
+            border-color: rgba(22, 163, 74, 0.45);
+            color: #166534;
+        }
+        &.perf-pill[data-perf-state='warn'] {
+            border-color: rgba(217, 119, 6, 0.55);
+            color: #b45309;
+        }
+        &.perf-pill[data-perf-state='slow'] {
+            border-color: rgba(220, 38, 38, 0.55);
+            color: #b91c1c;
+        }
         &.backend-pill[data-backend='webgpu'] {
             border-color: rgba(22, 163, 74, 0.55);
             color: #15803d;
@@ -2557,6 +2911,26 @@ const keywords =
         display: flex;
         flex-direction: column;
         gap: 0.42rem;
+    }
+
+    .lighting-sliders[hidden] {
+        display: none !important;
+    }
+
+    .material-global-section {
+        padding-bottom: 0.55rem;
+        margin-bottom: 0.55rem;
+        border-bottom: 1px solid rgba(15, 23, 42, 0.1);
+    }
+
+    .material-section-label {
+        font-family: var(--paco-mono);
+        font-size: 0.64rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: #64748b;
+        margin-bottom: 0.35rem;
     }
 
     .lighting-slider-row {
@@ -4179,20 +4553,21 @@ const keywords =
         #paco-selection-toolbar,
         #paco-lighting-toggle,
         #paco-lighting-popover,
-        .state-io-group,
-        .review-share-group,
+        #paco-material-toggle,
+        #paco-material-popover,
+        #paco-fx-toggle,
+        #paco-fx-popover,
         #paco-open-submission,
-        .paco-subtitle,
-        .paco-editor-eyebrow {
+        .paco-subtitle {
             display: none !important;
         }
 
         .paco-review-eyebrow {
-            display: inline-block;
+            display: none !important;
         }
 
         .review-spec-strip {
-            display: inline-flex;
+            display: none !important;
         }
 
         .paco-review-download-btn {

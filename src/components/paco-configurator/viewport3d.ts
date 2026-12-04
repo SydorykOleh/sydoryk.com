@@ -2,9 +2,10 @@ import * as THREE from 'three/webgpu';
 import {
     clamp,
     float,
+    lights,
     mix,
     mrt,
-    normalView,
+    normalViewGeometry,
     output,
     pass,
     uniform,
@@ -22,6 +23,14 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { generateLidTextures, type LidTextureSet } from './canvas2d';
 import type { ConfiguratorStore } from './state';
 import type { MagneticBoxProduct, PrintZone } from './catalog';
+import {
+    KraftSurfaceComposer,
+    DEFAULT_MATERIAL_SETTINGS,
+    type KraftTextureMode,
+    type MaterialSettings,
+} from './kraft-material';
+
+export { DEFAULT_MATERIAL_SETTINGS, type KraftTextureMode, type MaterialSettings };
 
 const MM_TO_SCENE = 0.001; // True meter scale: 180 mm = 0.18 m (matches Houdini GLBs)
 const STUDIO_BG_HEX = '#d4d6d9';
@@ -33,8 +42,55 @@ export interface ViewportStatus {
     postProcessingActive?: boolean;
 }
 
+export type GtaoPresetId = 'subtle' | 'balanced' | 'deep';
+
+export interface GtaoPresetSpec {
+    id: GtaoPresetId;
+    label: string;
+    radius: number;
+    thickness: number;
+    distanceExponent: number;
+    samples: number;
+    denoiseRadius: number;
+    intensityMul: number;
+}
+
+export const GTAO_PRESETS: Record<GtaoPresetId, GtaoPresetSpec> = {
+    subtle: {
+        id: 'subtle',
+        label: 'Tight Crevice',
+        radius: 0.018,
+        thickness: 0.045,
+        distanceExponent: 1.6,
+        samples: 20,
+        denoiseRadius: 3,
+        intensityMul: 0.65,
+    },
+    balanced: {
+        id: 'balanced',
+        label: 'Studio Balanced',
+        radius: 0.032,
+        thickness: 0.08,
+        distanceExponent: 1.35,
+        samples: 24,
+        denoiseRadius: 4,
+        intensityMul: 0.9,
+    },
+    deep: {
+        id: 'deep',
+        label: 'Deep Cavity',
+        radius: 0.058,
+        thickness: 0.14,
+        distanceExponent: 1.15,
+        samples: 24,
+        denoiseRadius: 5,
+        intensityMul: 1.15,
+    },
+};
+
 export interface PostProcessingSettings {
     gtaoEnabled: boolean;
+    gtaoPreset: GtaoPresetId;
     smaaEnabled: boolean;
     bloomEnabled: boolean;
     bloomStrength: number;
@@ -47,9 +103,10 @@ export interface PostProcessingSettings {
 
 export const DEFAULT_POST_PROCESSING_SETTINGS: PostProcessingSettings = {
     gtaoEnabled: true,
+    gtaoPreset: 'balanced',
     smaaEnabled: true,
     bloomEnabled: true,
-    bloomStrength: 0.12,
+    bloomStrength: 0.03,
     bloomThreshold: 0.92,
     grainEnabled: false,
     grainStrength: 0.0,
@@ -111,12 +168,12 @@ export const LIGHTING_PRESETS: Record<LightingPresetId, LightingPresetSpec> = {
         defaults: {
             keyAngleDeg: 318,
             keyIntensity: 1.56,
-            fillAmbient: 0.46,
+            fillAmbient: 0.325,
             envIntensity: 0.56,
             rimIntensity: 0.54,
             exposure: 1.03,
-            shadowSoftness: 2.2,
-            shadowOpacity: 0.3,
+            shadowSoftness: 3.4,
+            shadowOpacity: 0.55,
             aoStrength: 1.0,
             backdropHex: '#d4d6d9',
             edgeBevelStrength: 0.45,
@@ -209,10 +266,28 @@ interface ZoneTextureHolder {
     metal: THREE.CanvasTexture | null;
     rough: THREE.CanvasTexture | null;
     bump: THREE.CanvasTexture | null;
+    mask?: THREE.CanvasTexture | null;
+    debossNormal?: THREE.CanvasTexture | null;
+    debossAlpha?: THREE.CanvasTexture | null;
+    debossNormalCanvas?: HTMLCanvasElement | null;
+    debossAlphaCanvas?: HTMLCanvasElement | null;
+    compositedColor?: HTMLCanvasElement | null;
+    compositedRough?: HTMLCanvasElement | null;
 }
 
 function createEmptyTextureHolder(): ZoneTextureHolder {
-    return { set: null, color: null, metal: null, rough: null, bump: null };
+    return {
+        set: null,
+        color: null,
+        metal: null,
+        rough: null,
+        bump: null,
+        mask: null,
+        debossNormal: null,
+        debossAlpha: null,
+        debossNormalCanvas: null,
+        debossAlphaCanvas: null,
+    };
 }
 
 /**
@@ -223,13 +298,29 @@ function createStudioEnvironmentScene(): THREE.Scene {
     const envScene = new THREE.Scene();
     envScene.background = new THREE.Color('#6c7480');
 
-    // Balanced studio overhead diffuser panel (0.45–0.75 range prevents White Kraft blowout)
+    // Balanced studio overhead diffuser panel + specular catchlight strip & dark flag for realistic metallic foil
     const topPanel = new THREE.Mesh(
-        new THREE.BoxGeometry(8, 0.2, 8),
-        new THREE.MeshBasicMaterial({ color: new THREE.Color(0.62, 0.61, 0.60) })
+        new THREE.BoxGeometry(7.2, 0.2, 5.2),
+        new THREE.MeshBasicMaterial({ color: new THREE.Color(0.60, 0.59, 0.58) })
     );
-    topPanel.position.set(0, 5.4, 0.2);
+    topPanel.position.set(-0.6, 5.4, 0.8);
     envScene.add(topPanel);
+
+    // Bright crisp overhead specular strip for crisp metallic foil glint
+    const topStrip = new THREE.Mesh(
+        new THREE.BoxGeometry(5.6, 0.16, 1.3),
+        new THREE.MeshBasicMaterial({ color: new THREE.Color(1.45, 1.40, 1.32) })
+    );
+    topStrip.position.set(-1.2, 5.25, -1.6);
+    envScene.add(topStrip);
+
+    // Overhead dark studio baffle adjacent to specular strip so metallic foil shows rich gold/silver contrast
+    const topBaffle = new THREE.Mesh(
+        new THREE.BoxGeometry(5.8, 0.16, 1.6),
+        new THREE.MeshBasicMaterial({ color: new THREE.Color(0.06, 0.07, 0.09) })
+    );
+    topBaffle.position.set(1.4, 5.25, -3.2);
+    envScene.add(topBaffle);
 
     // Warm-white front-left key softbox
     const keyPanel = new THREE.Mesh(
@@ -264,6 +355,33 @@ function createStudioEnvironmentScene(): THREE.Scene {
     );
     floorPanel.position.set(0, -3.5, 0);
     envScene.add(floorPanel);
+
+    // Studio dark negative-fill flags for crisp plane separation on White Kraft & metallic foil contrast
+    const negFillMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.06, 0.07, 0.09) });
+    const negLeft = new THREE.Mesh(new THREE.BoxGeometry(0.2, 4.4, 3.8), negFillMat);
+    negLeft.position.set(-5.4, 1.4, -2.6);
+    negLeft.rotation.y = -Math.PI * 0.14;
+    envScene.add(negLeft);
+
+    const negRight = new THREE.Mesh(new THREE.BoxGeometry(0.2, 3.6, 3.2), negFillMat);
+    negRight.position.set(5.4, 1.2, -2.2);
+    negRight.rotation.y = Math.PI * 0.18;
+    envScene.add(negRight);
+
+    // Back-left foil reflection corridor (aligned with default 3/4 camera reflection off horizontal lid)
+    // Pairs a dark studio baffle right beside a warm-white specular softbox for rich metallic foil gradient
+    const foilDarkCard = new THREE.Mesh(new THREE.BoxGeometry(4.4, 3.4, 0.2), negFillMat);
+    foilDarkCard.position.set(-4.8, 3.3, -5.2);
+    foilDarkCard.lookAt(0, 0, 0);
+    envScene.add(foilDarkCard);
+
+    const foilHighlightCard = new THREE.Mesh(
+        new THREE.BoxGeometry(2.6, 3.2, 0.2),
+        new THREE.MeshBasicMaterial({ color: new THREE.Color(1.65, 1.56, 1.42) })
+    );
+    foilHighlightCard.position.set(-1.3, 3.9, -6.2);
+    foilHighlightCard.lookAt(0, 0, 0);
+    envScene.add(foilHighlightCard);
 
     return envScene;
 }
@@ -454,6 +572,20 @@ export class Viewport3D {
     private resizeObserver: ResizeObserver | null = null;
     private envTexture: any = null;
     private paperBumpTex: THREE.CanvasTexture | null = null;
+    private kraftSurface: KraftSurfaceComposer | null = null;
+    private textureMode: KraftTextureMode = 'live';
+    private materialSettings: MaterialSettings = { ...DEFAULT_MATERIAL_SETTINGS };
+    private materialHighResTimer: number | null = null;
+    private materialPreviewRaf: number | null = null;
+    private materialSettleSeq = 0;
+    private perfFrames = 0;
+    private perfLastReportTs = 0;
+    private perfFrameMsSum = 0;
+    private perfLastOp = { label: 'Idle', ms: 0 };
+    private perfBadgeEl: HTMLElement | null = null;
+    private needsRender = true;
+    private renderGraceFrames = 6;
+    private isIdleRendered = false;
     private lidBevelNormalTex: THREE.CanvasTexture | null = null;
     private bodyBevelNormalTex: THREE.CanvasTexture | null = null;
     private lastBevelKey = '';
@@ -473,8 +605,11 @@ export class Viewport3D {
 
     private fx: PostProcessingSettings = { ...DEFAULT_POST_PROCESSING_SETTINGS };
     private postProcessing: THREE.PostProcessing | null = null;
+    private webglComposer: any = null;
+    private webglGtaoPass: any = null;
     private scenePass: any = null;
     private aoPass: any = null;
+    private denoisePass: any = null;
     private bloomPass: any = null;
     private uGtaoMix = uniform(0.72);
     private uGrainStrength = uniform(0.0);
@@ -489,6 +624,8 @@ export class Viewport3D {
     private flapPivot: THREE.Group | null = null;
     private outsideLidMat: THREE.MeshPhysicalMaterial | null = null;
     private insideLidMat: THREE.MeshPhysicalMaterial | null = null;
+    private outsideLidOverlayMesh: THREE.Mesh | null = null;
+    private insideLidOverlayMesh: THREE.Mesh | null = null;
     private baseSubstrateMat: THREE.MeshPhysicalMaterial | null = null;
     private interiorSubstrateMat: THREE.MeshPhysicalMaterial | null = null;
     private contactShadowMesh: THREE.Mesh | null = null;
@@ -552,21 +689,21 @@ export class Viewport3D {
         this.hemiLight = new THREE.HemisphereLight(0xfafcff, 0xdbe3ee, 0.46);
         this.scene.add(this.hemiLight);
 
-        // Warm-neutral front-left key light casting crisp 2048x2048 PCFSoftShadowMap shadows
+        // Warm-neutral front-left key light casting crisp 4096x4096 PCF shadows
         this.keyLight = new THREE.DirectionalLight(0xfffaf2, 1.56);
         this.keyLight.position.set(-0.9, 1.48, 1.0);
         this.keyLight.castShadow = true;
-        this.keyLight.shadow.mapSize.width = 2048;
-        this.keyLight.shadow.mapSize.height = 2048;
+        this.keyLight.shadow.mapSize.width = 4096;
+        this.keyLight.shadow.mapSize.height = 4096;
         this.keyLight.shadow.camera.near = 0.4;
         this.keyLight.shadow.camera.far = 3.2;
         this.keyLight.shadow.camera.left = -0.38;
         this.keyLight.shadow.camera.right = 0.38;
         this.keyLight.shadow.camera.top = 0.38;
         this.keyLight.shadow.camera.bottom = -0.38;
-        this.keyLight.shadow.bias = -0.00008;
-        this.keyLight.shadow.normalBias = 0.0008;
-        this.keyLight.shadow.radius = 2.2;
+        this.keyLight.shadow.bias = -0.00012;
+        this.keyLight.shadow.normalBias = 0.0014;
+        this.keyLight.shadow.radius = 3.4;
         this.scene.add(this.keyLight);
 
         // Subtle right-front fill light (preserves shadow-side sculpting while keeping white kraft crisp)
@@ -574,17 +711,29 @@ export class Viewport3D {
         this.fillLight.position.set(1.1, 0.9, 1.05);
         this.scene.add(this.fillLight);
 
-        // Crisp back-left rim light for box edge separation & Foliedruk bevels
+        // Crisp back-left rim light for box edge separation, Foliedruk bevels & interior self-shadowing
         this.rimLight = new THREE.DirectionalLight(0xf0f6ff, 0.88);
         this.rimLight.position.set(-0.95, 1.25, -1.25);
+        this.rimLight.castShadow = true;
+        this.rimLight.shadow.mapSize.width = 1024;
+        this.rimLight.shadow.mapSize.height = 1024;
+        this.rimLight.shadow.camera.near = 0.4;
+        this.rimLight.shadow.camera.far = 3.2;
+        this.rimLight.shadow.camera.left = -0.38;
+        this.rimLight.shadow.camera.right = 0.38;
+        this.rimLight.shadow.camera.top = 0.38;
+        this.rimLight.shadow.camera.bottom = -0.38;
+        this.rimLight.shadow.bias = -0.00018;
+        this.rimLight.shadow.normalBias = 0.0022;
+        this.rimLight.shadow.radius = 3.4;
         this.scene.add(this.rimLight);
 
-        // 1. Radial studio cyclorama floor disc
+        // 1. Opaque depth-writing studio cyclorama floor disc (enables real per-pixel GTAO on the ground!)
         const floorGeo = new THREE.CircleGeometry(2.6, 64);
         this.floorMat = new THREE.MeshBasicMaterial({
-            map: createCycloramaFloorTexture(),
-            transparent: true,
-            depthWrite: false,
+            color: new THREE.Color('#e2e4e7'),
+            transparent: false,
+            depthWrite: true,
         });
         const floorMesh = new THREE.Mesh(floorGeo, this.floorMat);
         floorMesh.rotation.x = -Math.PI / 2;
@@ -604,13 +753,32 @@ export class Viewport3D {
         this.contactShadowMesh.position.y = -0.0004;
         this.scene.add(this.contactShadowMesh);
 
-        // 3. Dedicated ShadowMaterial plane receiving real PCFSoftShadowMap cast shadows
+        // 3. Dedicated ShadowMaterial plane receiving ONLY keyLight cast shadows (rimLight shadows stay product-only)
         const shadowPlaneGeo = new THREE.PlaneGeometry(2.2, 2.2);
         this.shadowPlaneMat = new THREE.ShadowMaterial({
             opacity: 0.28,
             depthWrite: false,
             transparent: true,
         });
+        if (this.keyLight) {
+            // WebGPU path: restrict floor shadow catcher strictly to keyLight (rimLight shadows stay product-only)
+            (this.shadowPlaneMat as any).lightsNode = lights([this.keyLight]);
+        }
+        this.shadowPlaneMat.onBeforeCompile = (shader: any) => {
+            shader.fragmentShader = shader.fragmentShader.replace(
+                '#include <shadowmask_pars_fragment>',
+                `float getShadowMask() {
+                    float shadow = 1.0;
+                    #ifdef USE_SHADOWMAP
+                    #if NUM_DIR_LIGHT_SHADOWS > 0
+                    DirectionalLightShadow directionalLight = directionalLightShadows[ 0 ];
+                    shadow *= receiveShadow ? getShadow( directionalShadowMap[ 0 ], directionalLight.shadowMapSize, directionalLight.shadowIntensity, directionalLight.shadowBias, directionalLight.shadowRadius, vDirectionalShadowCoord[ 0 ] ) : 1.0;
+                    #endif
+                    #endif
+                    return shadow;
+                }`
+            );
+        };
         const shadowPlane = new THREE.Mesh(shadowPlaneGeo, this.shadowPlaneMat);
         shadowPlane.rotation.x = -Math.PI / 2;
         shadowPlane.position.y = -0.0002;
@@ -638,14 +806,29 @@ export class Viewport3D {
             ...this.lighting,
             ...partial,
         };
-        this.applyLightingToScene();
-        if (partial.aoStrength !== undefined || partial.shadowOpacity !== undefined) {
-            this.applyAoStrengthToMeshes();
+        const bevelChanged =
+            partial.edgeBevelStrength !== undefined || partial.edgeBevelRadiusMm !== undefined;
+        const aoChanged =
+            partial.aoStrength !== undefined || partial.shadowOpacity !== undefined;
+        this.applyLightingToScene({
+            updateBevel: bevelChanged,
+            bevelHighRes: false,
+            updateAo: aoChanged,
+        });
+        if (bevelChanged) {
+            this.scheduleStaggeredHighResSettle(true);
         }
         return this.getLightingSettings();
     }
 
-    private applyLightingToScene(): void {
+    private applyLightingToScene(opts?: {
+        updateBevel?: boolean;
+        bevelHighRes?: boolean;
+        updateAo?: boolean;
+    }): void {
+        const updateBevel = opts?.updateBevel ?? true;
+        const bevelHighRes = opts?.bevelHighRes ?? true;
+        const updateAo = opts?.updateAo ?? true;
         const spec = LIGHTING_PRESETS[this.lighting.preset] || LIGHTING_PRESETS.ecommerce;
         const l = this.lighting;
 
@@ -654,6 +837,12 @@ export class Viewport3D {
             this.scene.background.set(bgHex);
         } else {
             this.scene.background = new THREE.Color(bgHex);
+        }
+        // Seamless studio cyclorama fog dissolves the opaque GTAO floor disc smoothly into the backdrop
+        if (this.scene.fog && (this.scene.fog as any).color) {
+            (this.scene.fog as any).color.set(bgHex);
+        } else {
+            this.scene.fog = new THREE.Fog(bgHex, 1.35, 2.55);
         }
 
         if (this.floorMat) {
@@ -683,12 +872,15 @@ export class Viewport3D {
 
         if (this.fillLight) {
             this.fillLight.color.set(spec.fillHex);
-            this.fillLight.intensity = Math.max(0.04, l.fillAmbient * 0.86);
+            this.fillLight.intensity = l.fillAmbient <= 0.001 ? 0 : l.fillAmbient * 0.86;
         }
 
         if (this.rimLight) {
             this.rimLight.color.set(spec.rimHex);
             this.rimLight.intensity = l.rimIntensity;
+            if (this.rimLight.shadow) {
+                this.rimLight.shadow.radius = l.shadowSoftness;
+            }
         }
 
         if (this.shadowPlaneMat) {
@@ -709,13 +901,18 @@ export class Viewport3D {
         if (this.interiorSubstrateMat) {
             this.interiorSubstrateMat.envMapIntensity = baseEnv;
         }
-        this.applyEdgeBevelToMaterials();
-        this.updateContactShadowForProgress(this.store.data.lidOpenProgress);
-        this.applyAoStrengthToMeshes();
+        if (updateBevel) {
+            this.applyEdgeBevelToMaterials(bevelHighRes);
+        }
+        if (updateAo) {
+            this.updateContactShadowForProgress(this.store.data.lidOpenProgress);
+            this.applyAoStrengthToMeshes();
+        }
         this.syncPostProcessingUniforms();
+        this.requestRender(2);
     }
 
-    private applyEdgeBevelToMaterials(): void {
+    private applyEdgeBevelToMaterials(highRes = true, zones?: PrintZone[]): void {
         const product = this.store.product;
         const strength = Math.max(0, Math.min(1, this.lighting.edgeBevelStrength ?? 0.45));
         const radiusMm = Math.max(0, Math.min(3, this.lighting.edgeBevelRadiusMm ?? 0.8));
@@ -743,8 +940,20 @@ export class Viewport3D {
             );
         }
 
-        const applyLid = (mat: THREE.MeshPhysicalMaterial | null) => {
+        const applyLid = (zone: PrintZone, mat: THREE.MeshPhysicalMaterial | null) => {
             if (!mat) return;
+            if (this.kraftSurface) {
+                const nTex =
+                    zone === 'outside_lid'
+                        ? this.kraftSurface.lidNormalTex
+                        : this.kraftSurface.lidInsideNormalTex;
+                if (mat.normalMap !== nTex) {
+                    mat.normalMap = nTex;
+                    mat.needsUpdate = true;
+                }
+                mat.normalScale.set(1.0, 1.0);
+                return;
+            }
             const nextMap = isActive ? this.lidBevelNormalTex : null;
             if (mat.normalMap !== nextMap) {
                 mat.normalMap = nextMap;
@@ -764,10 +973,474 @@ export class Viewport3D {
             mat.normalScale.set(bodyScale, bodyScale);
         };
 
-        applyLid(this.outsideLidMat);
-        applyLid(this.insideLidMat);
-        applyBody(this.baseSubstrateMat);
+        if (this.kraftSurface) {
+            const targetZones: PrintZone[] =
+                zones ??
+                (highRes ||
+                this.store.data.lidOpenProgress > 0.02 ||
+                this.store.data.activeZone === 'inside_lid'
+                    ? ['outside_lid', 'inside_lid']
+                    : ['outside_lid']);
+            for (const zId of targetZones) {
+                const zState = this.store.data.zones[zId];
+                const hasArt = Boolean(zState.enabled && zState.artwork);
+                const maskCanvas = hasArt
+                    ? this.zoneTextures[zId].set?.artworkMaskCanvas ?? null
+                    : null;
+                const debossCanvas =
+                    hasArt && zState.printMethod === 'diepdruk'
+                        ? this.zoneTextures[zId].set?.bumpCanvas ?? null
+                        : null;
+                this.kraftSurface.rebuildLidZone(
+                    zId,
+                    this.materialSettings,
+                    product.widthMm,
+                    product.depthMm,
+                    getSubstrateRoughness(product),
+                    this.lidBevelNormalTex,
+                    isActive ? strength : 0,
+                    maskCanvas,
+                    highRes,
+                    debossCanvas
+                );
+            }
+        }
+
+        applyLid('outside_lid', this.outsideLidMat);
+        applyLid('inside_lid', this.insideLidMat);
+        if (!this.kraftSurface) {
+            applyBody(this.baseSubstrateMat);
+        }
         applyBody(this.interiorSubstrateMat);
+    }
+
+    /**
+     * Smooths vertex normals across shared 90° edges on all non-lid box meshes
+     * (walls, flap, body, subflaps, hinges) so Edge Rounding softens highlights
+     * across the entire box without re-exporting geometry.
+     */
+    private cacheSmoothNormalsForMesh(mesh: any): void {
+        const geo = mesh?.geometry;
+        if (!geo) return;
+        const posAttr = geo.getAttribute('position');
+        const normAttr = geo.getAttribute('normal');
+        if (!posAttr || !normAttr || posAttr.count === 0) return;
+
+        const count = posAttr.count;
+        const orig = new Float32Array(count * 3);
+        for (let i = 0; i < count; i++) {
+            orig[i * 3] = normAttr.getX(i);
+            orig[i * 3 + 1] = normAttr.getY(i);
+            orig[i * 3 + 2] = normAttr.getZ(i);
+        }
+
+        const accum = new Map<string, [number, number, number]>();
+        const keys: string[] = new Array(count);
+        for (let i = 0; i < count; i++) {
+            // Quantize to 0.1 mm so co-located edge vertices weld cleanly
+            const kx = Math.round(posAttr.getX(i) * 10000);
+            const ky = Math.round(posAttr.getY(i) * 10000);
+            const kz = Math.round(posAttr.getZ(i) * 10000);
+            const key = `${kx},${ky},${kz}`;
+            keys[i] = key;
+            const cur = accum.get(key);
+            if (cur) {
+                cur[0] += orig[i * 3];
+                cur[1] += orig[i * 3 + 1];
+                cur[2] += orig[i * 3 + 2];
+            } else {
+                accum.set(key, [orig[i * 3], orig[i * 3 + 1], orig[i * 3 + 2]]);
+            }
+        }
+
+        const smooth = new Float32Array(count * 3);
+        for (let i = 0; i < count; i++) {
+            const sum = accum.get(keys[i])!;
+            const len = Math.hypot(sum[0], sum[1], sum[2]);
+            if (len > 1e-6) {
+                smooth[i * 3] = sum[0] / len;
+                smooth[i * 3 + 1] = sum[1] / len;
+                smooth[i * 3 + 2] = sum[2] / len;
+            } else {
+                smooth[i * 3] = orig[i * 3];
+                smooth[i * 3 + 1] = orig[i * 3 + 1];
+                smooth[i * 3 + 2] = orig[i * 3 + 2];
+            }
+        }
+
+        mesh.userData.origNormals = orig;
+        mesh.userData.smoothNormals = smooth;
+    }
+
+    private applyWholeBoxEdgeRounding(strength: number): void {
+        const blend = Math.max(0, Math.min(1, strength)) * 0.85;
+        for (const mesh of this.aoMeshes) {
+            const orig = mesh.userData?.origNormals as Float32Array | undefined;
+            const smooth = mesh.userData?.smoothNormals as Float32Array | undefined;
+            const normAttr = mesh.geometry?.getAttribute?.('normal');
+            if (!orig || !smooth || !normAttr) continue;
+            const arr = normAttr.array as Float32Array;
+            const count = normAttr.count;
+            for (let i = 0; i < count; i++) {
+                const i3 = i * 3;
+                const nx = orig[i3] + (smooth[i3] - orig[i3]) * blend;
+                const ny = orig[i3 + 1] + (smooth[i3 + 1] - orig[i3 + 1]) * blend;
+                const nz = orig[i3 + 2] + (smooth[i3 + 2] - orig[i3 + 2]) * blend;
+                const len = Math.hypot(nx, ny, nz) || 1;
+                arr[i3] = nx / len;
+                arr[i3 + 1] = ny / len;
+                arr[i3 + 2] = nz / len;
+            }
+            normAttr.needsUpdate = true;
+        }
+    }
+
+    getMaterialSettings(): MaterialSettings {
+        return { ...this.materialSettings };
+    }
+
+    getTextureMode(): KraftTextureMode {
+        return this.textureMode;
+    }
+
+    hasBakedTextures(): boolean {
+        return Boolean(this.kraftSurface?.hasBakedTextures);
+    }
+
+    setTextureMode(mode: KraftTextureMode): KraftTextureMode {
+        if (mode === 'baked' && !this.kraftSurface?.hasBakedTextures) {
+            return this.textureMode;
+        }
+        this.textureMode = mode;
+        this.applyKraftSurfaceToMaterials(false, true);
+        if (mode === 'live') {
+            this.scheduleStaggeredHighResSettle(false);
+        }
+        this.requestRender(2);
+        return this.textureMode;
+    }
+
+    async bakeCurrentMaterial(): Promise<boolean> {
+        if (!this.kraftSurface) return false;
+        const t0 = performance.now();
+        await this.kraftSurface.bakeUniversalLook(
+            this.materialSettings,
+            this.store.product.isDarkSubstrate
+        );
+        this.textureMode = 'baked';
+        this.applyKraftSurfaceToMaterials(false, true);
+        this.recordPerfOp('Baked 2K (bg)', performance.now() - t0);
+        this.requestRender(2);
+        return true;
+    }
+
+    async downloadBakedTextures(): Promise<void> {
+        await this.kraftSurface?.downloadBakedWebPs();
+    }
+
+    private requestRender(graceFrames = 2): void {
+        this.needsRender = true;
+        this.isIdleRendered = false;
+        if (graceFrames > this.renderGraceFrames) {
+            this.renderGraceFrames = graceFrames;
+        }
+    }
+
+    private recordPerfOp(label: string, ms: number): void {
+        this.perfLastOp = { label, ms };
+        this.renderPerfHud(null, null);
+    }
+
+    private renderPerfHud(fps: number | null, avgFrameMs: number | null, idle = false): void {
+        if (!this.perfBadgeEl && typeof document !== 'undefined') {
+            this.perfBadgeEl = document.getElementById('paco-perf-badge');
+        }
+        if (!this.perfBadgeEl) return;
+        const fpsStr = idle
+            ? 'Idle'
+            : fps !== null
+              ? `${Math.round(fps)} fps`
+              : this.perfBadgeEl.dataset.fps || '-- fps';
+        const frameStr = idle
+            ? '0.0 ms'
+            : avgFrameMs !== null
+              ? `${avgFrameMs.toFixed(1)} ms`
+              : this.perfBadgeEl.dataset.frame || '-- ms';
+        if (!idle && fps !== null) this.perfBadgeEl.dataset.fps = fpsStr;
+        if (!idle && avgFrameMs !== null) this.perfBadgeEl.dataset.frame = frameStr;
+
+        const op = this.perfLastOp;
+        const isBgOp = op.label.includes('(bg)');
+        const opText = op.ms > 0 ? ` · ${op.label}: ${op.ms.toFixed(op.ms >= 10 ? 0 : 1)}ms` : '';
+        const tris = (this.renderer as any)?.info?.render?.triangles;
+        const trisStr = typeof tris === 'number' && tris > 0 ? ` · ${(tris / 1000).toFixed(1)}kΔ` : '';
+        this.perfBadgeEl.textContent = `${fpsStr} (${frameStr})${trisStr}${opText}`;
+        this.perfBadgeEl.dataset.perfState =
+            (!isBgOp && op.ms > 80) || (!idle && avgFrameMs !== null && avgFrameMs > 28)
+                ? 'slow'
+                : (!isBgOp && op.ms > 18) || (!idle && avgFrameMs !== null && avgFrameMs > 18)
+                  ? 'warn'
+                  : 'ok';
+    }
+
+    private cancelPendingMaterialWork(): void {
+        this.materialSettleSeq++;
+        if (this.materialHighResTimer !== null) {
+            window.clearTimeout(this.materialHighResTimer);
+            this.materialHighResTimer = null;
+        }
+        if (this.materialPreviewRaf !== null) {
+            cancelAnimationFrame(this.materialPreviewRaf);
+            this.materialPreviewRaf = null;
+        }
+    }
+
+    private applySheenOnly(): void {
+        const product = this.store.product;
+        const sheenColor = new THREE.Color(product.surfaceHex).lerp(
+            new THREE.Color('#ffffff'),
+            product.isDarkSubstrate ? 0.28 : 0.10
+        );
+        const sheenStrength = Math.max(0, Math.min(1, this.materialSettings.paperSheen));
+        for (const mat of [this.baseSubstrateMat, this.outsideLidMat, this.insideLidMat]) {
+            if (!mat) continue;
+            mat.sheen = sheenStrength;
+            mat.sheenRoughness = 0.68;
+            mat.sheenColor.copy(sheenColor);
+        }
+        this.requestRender(2);
+    }
+
+    private scheduleStaggeredHighResSettle(lidOnly: boolean): void {
+        const seq = ++this.materialSettleSeq;
+        if (this.materialHighResTimer !== null) {
+            window.clearTimeout(this.materialHighResTimer);
+        }
+        this.materialHighResTimer = window.setTimeout(async () => {
+            this.materialHighResTimer = null;
+            if (this.disposed || this.materialSettleSeq !== seq || !this.kraftSurface) return;
+
+            const product = this.store.product;
+            const baseRough = getSubstrateRoughness(product);
+            const strength = Math.max(0, Math.min(1, this.lighting.edgeBevelStrength ?? 0.45));
+            const radiusMm = Math.max(0, Math.min(3, this.lighting.edgeBevelRadiusMm ?? 0.8));
+            const bevelActive = strength > 0.001 && radiusMm > 0.001;
+
+            // Progressive IPR-style background refinement for Box Substrate: 512 -> 1024 -> 2048
+            // (Design Overlay is a separate material and never needs kraft body recompositing!)
+            if (lidOnly || (this.textureMode === 'baked' && this.kraftSurface.hasBakedTextures)) {
+                return;
+            }
+            const stages = [512, 1024, 2048];
+            for (const resSize of stages) {
+                if (this.disposed || this.materialSettleSeq !== seq) return;
+                const tag = resSize === 2048 ? '2K' : `${resSize}px`;
+                const tBody = performance.now();
+                await this.kraftSurface.rebuildAsync(
+                    this.materialSettings,
+                    baseRough,
+                    product.isDarkSubstrate,
+                    resSize === 2048,
+                    resSize
+                );
+                if (this.disposed || this.materialSettleSeq !== seq) return;
+                if (
+                    this.outsideLidMat &&
+                    this.store.data.zones.outside_lid.printMethod !== 'diepdruk' &&
+                    this.materialSettings.lidTextureScale > 0.005
+                ) {
+                    this.outsideLidMat.normalMap = this.kraftSurface.designNormalTex;
+                    this.outsideLidMat.needsUpdate = true;
+                }
+                if (
+                    this.insideLidMat &&
+                    this.store.data.zones.inside_lid.printMethod !== 'diepdruk' &&
+                    this.materialSettings.lidTextureScale > 0.005
+                ) {
+                    this.insideLidMat.normalMap = this.kraftSurface.designNormalTex;
+                    this.insideLidMat.needsUpdate = true;
+                }
+                this.recordPerfOp(`Box ${tag} (bg)`, performance.now() - tBody);
+                this.requestRender(2);
+            }
+        }, 120);
+    }
+
+    updateMaterialSettings(partial: Partial<MaterialSettings>): MaterialSettings {
+        const prevBlur = this.materialSettings.debossBlurPx;
+        this.materialSettings = {
+            ...this.materialSettings,
+            ...partial,
+        };
+        const keys = Object.keys(partial);
+
+        // 1. Instant 0.01ms GPU uniform fast-path for Paper Sheen (zero texture rebuild)
+        if (keys.length === 1 && partial.paperSheen !== undefined) {
+            this.applySheenOnly();
+            return this.getMaterialSettings();
+        }
+
+        // 2. Debounced path for Deboss Edge Blur (regenerates blurred height canvas + Web Worker 2K)
+        if (partial.debossBlurPx !== undefined && partial.debossBlurPx !== prevBlur) {
+            this.cancelPendingMaterialWork();
+            this.materialHighResTimer = window.setTimeout(() => {
+                this.materialHighResTimer = null;
+                if (!this.disposed) this.updateLidTextures(false, true);
+            }, 140);
+            return this.getMaterialSettings();
+        }
+
+        // 3. Lid-only fast-path (Deboss Depth or Design Texture Scale only update Design Overlay)
+        const lidOnly = keys.every((k) => k === 'debossBumpScale' || k === 'lidTextureScale');
+
+        // Coalesce live 256px preview to 1x per animation frame, then progressive 512->1024->2K in Worker
+        if (this.materialPreviewRaf === null) {
+            this.materialPreviewRaf = requestAnimationFrame(() => {
+                this.materialPreviewRaf = null;
+                if (this.disposed) return;
+                const t0 = performance.now();
+                if (lidOnly) {
+                    this.updateLidTextures(false, false);
+                } else {
+                    this.applyKraftSurfaceToMaterials(false, true);
+                }
+                this.recordPerfOp(lidOnly ? 'Design' : 'Box Preview', performance.now() - t0);
+                this.requestRender(2);
+            });
+        }
+        if (!lidOnly) {
+            this.scheduleStaggeredHighResSettle(false);
+        }
+        return this.getMaterialSettings();
+    }
+
+    private syncDebossBumpScale(): void {
+        const zones: Array<[PrintZone, THREE.MeshPhysicalMaterial | null]> = [
+            ['outside_lid', this.outsideLidMat],
+            ['inside_lid', this.insideLidMat],
+        ];
+        for (const [zId, mat] of zones) {
+            if (!mat) continue;
+            const z = this.store.data.zones[zId];
+            if (z.enabled && z.artwork && z.printMethod === 'diepdruk') {
+                mat.bumpScale = this.materialSettings.debossBumpScale;
+                mat.needsUpdate = true;
+            }
+        }
+    }
+
+    resetMaterialSettings(): MaterialSettings {
+        this.cancelPendingMaterialWork();
+        this.materialSettings = { ...DEFAULT_MATERIAL_SETTINGS };
+        this.applyKraftSurfaceToMaterials(true);
+        this.updateLidTextures();
+        return this.getMaterialSettings();
+    }
+
+    private applyKraftSurfaceToMaterials(highRes = true, skipLidRebuild = false): void {
+        const product = this.store.product;
+        const baseRough = getSubstrateRoughness(product);
+        const useBaked = this.textureMode === 'baked' && Boolean(this.kraftSurface?.hasBakedTextures);
+
+        if (this.kraftSurface && !useBaked) {
+            this.kraftSurface.rebuild(
+                this.materialSettings,
+                baseRough,
+                product.isDarkSubstrate,
+                highRes
+            );
+        }
+
+        const sheenColor = new THREE.Color(product.surfaceHex).lerp(
+            new THREE.Color('#ffffff'),
+            product.isDarkSubstrate ? 0.28 : 0.10
+        );
+        const sheenStrength = Math.max(0, Math.min(1, this.materialSettings.paperSheen));
+
+        if (this.baseSubstrateMat) {
+            if (this.kraftSurface) {
+                if (useBaked) {
+                    this.baseSubstrateMat.map = this.kraftSurface.bakedAlbedoModTex;
+                    this.baseSubstrateMat.normalMap = this.kraftSurface.bakedNormalTex;
+                    this.baseSubstrateMat.normalScale.set(1.0, 1.0);
+                    this.baseSubstrateMat.roughnessMap = this.kraftSurface.bakedRoughnessTex;
+                    this.baseSubstrateMat.roughness = Math.min(1.25, baseRough / 0.8);
+                } else {
+                    this.baseSubstrateMat.map = this.kraftSurface.albedoModTex;
+                    this.baseSubstrateMat.normalMap = this.kraftSurface.normalTex;
+                    this.baseSubstrateMat.normalScale.set(1.0, 1.0);
+                    this.baseSubstrateMat.roughnessMap = this.kraftSurface.roughnessTex;
+                    this.baseSubstrateMat.roughness = 1.0;
+                }
+                this.baseSubstrateMat.bumpMap = null;
+            }
+            this.baseSubstrateMat.sheen = sheenStrength;
+            this.baseSubstrateMat.sheenRoughness = 0.68;
+            this.baseSubstrateMat.sheenColor.copy(sheenColor);
+            this.baseSubstrateMat.needsUpdate = true;
+        }
+
+        for (const lidMat of [this.outsideLidMat, this.insideLidMat]) {
+            if (!lidMat) continue;
+            lidMat.sheen = sheenStrength;
+            lidMat.sheenRoughness = 0.68;
+            lidMat.sheenColor.copy(sheenColor);
+            // Keep foil/ink overlay kraft fiber normal synced between Live and Baked modes
+            if (
+                this.kraftSurface &&
+                (lidMat.normalMap === this.kraftSurface.designNormalTex ||
+                    lidMat.normalMap === this.kraftSurface.designBakedNormalTex)
+            ) {
+                lidMat.normalMap = useBaked
+                    ? this.kraftSurface.designBakedNormalTex
+                    : this.kraftSurface.designNormalTex;
+            }
+            lidMat.needsUpdate = true;
+        }
+
+        if (!skipLidRebuild) {
+            // Rebuild scaled lid surface maps (normal + roughness + smudge breakup) & re-composite onto printed lids
+            const activeZones: PrintZone[] =
+                highRes ||
+                this.store.data.lidOpenProgress > 0.02 ||
+                this.store.data.activeZone === 'inside_lid'
+                    ? ['outside_lid', 'inside_lid']
+                    : ['outside_lid'];
+            this.applyEdgeBevelToMaterials(highRes, activeZones);
+            this.refreshPrintedLidComposites(activeZones);
+        }
+    }
+
+    private refreshPrintedLidComposites(zones?: PrintZone[]): void {
+        if (!this.kraftSurface) return;
+        const targetZones: PrintZone[] = zones ?? ['outside_lid', 'inside_lid'];
+        for (const zoneId of targetZones) {
+            const zoneState = this.store.data.zones[zoneId];
+            const holder = this.zoneTextures[zoneId];
+            if (zoneState.enabled && zoneState.artwork && holder.set) {
+                holder.compositedColor = this.kraftSurface.compositePrintedCanvas(
+                    zoneId,
+                    holder.set.colorCanvas,
+                    'albedo',
+                    holder.compositedColor
+                );
+                holder.compositedRough = this.kraftSurface.compositePrintedCanvas(
+                    zoneId,
+                    holder.set.roughnessCanvas,
+                    'roughness',
+                    holder.compositedRough,
+                    holder.set.artworkMaskCanvas
+                );
+                if (holder.color) {
+                    holder.color.image = holder.compositedColor;
+                    holder.color.needsUpdate = true;
+                }
+                if (holder.rough) {
+                    holder.rough.image = holder.compositedRough;
+                    holder.rough.needsUpdate = true;
+                }
+            }
+        }
     }
 
     isPostProcessingActive(): boolean {
@@ -782,6 +1455,7 @@ export class Viewport3D {
         const prev = this.fx;
         const needsRebuild =
             (partial.gtaoEnabled !== undefined && partial.gtaoEnabled !== prev.gtaoEnabled) ||
+            (partial.gtaoPreset !== undefined && partial.gtaoPreset !== prev.gtaoPreset && this.postProcessing !== null) ||
             (partial.smaaEnabled !== undefined && partial.smaaEnabled !== prev.smaaEnabled) ||
             (partial.bloomEnabled !== undefined && partial.bloomEnabled !== prev.bloomEnabled) ||
             (partial.grainEnabled !== undefined && partial.grainEnabled !== prev.grainEnabled) ||
@@ -797,6 +1471,7 @@ export class Viewport3D {
         } else {
             this.syncPostProcessingUniforms();
         }
+        this.requestRender(2);
         return this.getPostProcessingSettings();
     }
 
@@ -805,9 +1480,42 @@ export class Viewport3D {
     }
 
     private syncPostProcessingUniforms(): void {
-        this.uGtaoMix.value = this.fx.gtaoEnabled
-            ? Math.max(0, Math.min(1, this.lighting.aoStrength * 0.72))
+        const preset = GTAO_PRESETS[this.fx.gtaoPreset] || GTAO_PRESETS.balanced;
+        const gtaoMix = this.fx.gtaoEnabled
+            ? Math.max(0, Math.min(1.5, this.lighting.aoStrength * preset.intensityMul))
             : 0;
+        this.uGtaoMix.value = Math.min(1, gtaoMix);
+        if (this.aoPass) {
+            this.aoPass.radius.value = preset.radius;
+            this.aoPass.thickness.value = preset.thickness;
+            this.aoPass.distanceExponent.value = preset.distanceExponent;
+            this.aoPass.samples.value = preset.samples;
+        }
+        if (this.denoisePass) {
+            this.denoisePass.radius.value = preset.denoiseRadius;
+        }
+        if (this.webglGtaoPass) {
+            this.webglGtaoPass.enabled = this.fx.gtaoEnabled && this.lighting.aoStrength > 0.005;
+            this.webglGtaoPass.blendIntensity = gtaoMix;
+            this.webglGtaoPass.updateGtaoMaterial({
+                radius: preset.radius,
+                distanceExponent: preset.distanceExponent,
+                thickness: preset.thickness,
+                scale: 1.0,
+                samples: preset.samples,
+                distanceFallOff: 1.0,
+                screenSpaceRadius: false,
+            });
+            this.webglGtaoPass.updatePdMaterial({
+                lumaPhi: 10,
+                depthPhi: 2,
+                normalPhi: 3,
+                radius: preset.denoiseRadius,
+                radiusExponent: 1,
+                rings: 2,
+                samples: 16,
+            });
+        }
         this.uGrainStrength.value = this.fx.grainEnabled ? Math.max(0, this.fx.grainStrength) : 0;
         this.uCaStrength.value = this.fx.caEnabled ? Math.max(0, this.fx.caStrength) : 0;
         if (this.bloomPass) {
@@ -826,9 +1534,72 @@ export class Viewport3D {
         );
     }
 
-    private initPostProcessing(): void {
+    private async initPostProcessing(): Promise<void> {
         if (!this.renderer?.backend?.isWebGPUBackend) {
             this.postProcessing = null;
+            try {
+                const [THREE_GL, { EffectComposer }, { RenderPass }, { GTAOPass }, { OutputPass }] =
+                    await Promise.all([
+                        import('three'),
+                        import('three/examples/jsm/postprocessing/EffectComposer.js'),
+                        import('three/examples/jsm/postprocessing/RenderPass.js'),
+                        import('three/examples/jsm/postprocessing/GTAOPass.js'),
+                        import('three/examples/jsm/postprocessing/OutputPass.js'),
+                    ]);
+                if (this.disposed || !this.renderer) return;
+                const w = Math.max(1, this.container.clientWidth);
+                const h = Math.max(1, this.container.clientHeight);
+                const dpr = Math.min(window.devicePixelRatio || 1, 2);
+                const rt = new THREE_GL.WebGLRenderTarget(
+                    Math.max(1, Math.round(w * dpr)),
+                    Math.max(1, Math.round(h * dpr)),
+                    {
+                        type: THREE_GL.HalfFloatType,
+                        samples: 4,
+                    }
+                );
+                const composer = new EffectComposer(this.renderer, rt);
+                composer.setPixelRatio(dpr);
+                composer.setSize(w, h);
+
+                const renderPass = new RenderPass(this.scene, this.camera);
+                composer.addPass(renderPass);
+
+                const gtaoPass = new GTAOPass(this.scene, this.camera, w, h);
+                gtaoPass.output = GTAOPass.OUTPUT.Default;
+                gtaoPass.updateGtaoMaterial({
+                    radius: 0.032,
+                    distanceExponent: 1.4,
+                    thickness: 0.08,
+                    scale: 1.0,
+                    samples: 16,
+                    distanceFallOff: 1.0,
+                    screenSpaceRadius: false,
+                });
+                gtaoPass.updatePdMaterial({
+                    lumaPhi: 10,
+                    depthPhi: 2,
+                    normalPhi: 3,
+                    radius: 4,
+                    radiusExponent: 1,
+                    rings: 2,
+                    samples: 16,
+                });
+                composer.addPass(gtaoPass);
+
+                const outputPass = new OutputPass();
+                composer.addPass(outputPass);
+
+                this.webglComposer = composer;
+                this.webglGtaoPass = gtaoPass;
+                this.syncPostProcessingUniforms();
+                this.status.postProcessingActive = true;
+                this.onStatusChange({ ...this.status });
+            } catch (err) {
+                console.warn('[Paco 3D] WebGL2 GTAOPass unavailable:', err);
+                this.webglComposer = null;
+                this.webglGtaoPass = null;
+            }
             return;
         }
         try {
@@ -855,7 +1626,7 @@ export class Viewport3D {
                 scenePass.setMRT(
                     mrt({
                         output,
-                        normal: normalView,
+                        normal: normalViewGeometry,
                     })
                 );
             }
@@ -865,14 +1636,15 @@ export class Viewport3D {
             let currentNode: any = scenePassColor;
 
             if (this.fx.gtaoEnabled) {
+                const preset = GTAO_PRESETS[this.fx.gtaoPreset] || GTAO_PRESETS.balanced;
                 const scenePassNormal = scenePass.getTextureNode('normal');
                 const scenePassDepth = scenePass.getTextureNode('depth');
                 const aoPass = ao(scenePassDepth, scenePassNormal, this.camera);
-                aoPass.radius.value = 0.055;
-                aoPass.thickness.value = 0.65;
-                aoPass.distanceExponent.value = 1.25;
+                aoPass.radius.value = preset.radius;
+                aoPass.thickness.value = preset.thickness;
+                aoPass.distanceExponent.value = preset.distanceExponent;
                 aoPass.scale.value = 1.0;
-                aoPass.samples.value = 16;
+                aoPass.samples.value = preset.samples;
                 this.aoPass = aoPass;
 
                 const denoisePass = denoise(
@@ -881,17 +1653,19 @@ export class Viewport3D {
                     scenePassNormal,
                     this.camera
                 );
-                denoisePass.radius.value = 4;
+                denoisePass.radius.value = preset.denoiseRadius;
+                this.denoisePass = denoisePass;
 
                 const aoFactor = mix(float(1.0), clamp(denoisePass.r, 0.0, 1.0), this.uGtaoMix);
                 currentNode = vec4(scenePassColor.rgb.mul(aoFactor), scenePassColor.a);
             }
 
             if (this.fx.bloomEnabled) {
+                // Wide exponential multi-mip optical glow (radius 0.85 prevents tight clamped halo)
                 const bloomPass = bloom(
                     currentNode,
                     this.fx.bloomStrength,
-                    0.32,
+                    0.85,
                     this.fx.bloomThreshold
                 );
                 this.bloomPass = bloomPass;
@@ -926,6 +1700,8 @@ export class Viewport3D {
 
     private disposePostProcessing(): void {
         try {
+            if (this.webglGtaoPass?.dispose) this.webglGtaoPass.dispose();
+            if (this.webglComposer?.dispose) this.webglComposer.dispose();
             if (this.aoPass?.dispose) this.aoPass.dispose();
             if (this.bloomPass?.dispose) this.bloomPass.dispose();
             if (this.scenePass?.dispose) this.scenePass.dispose();
@@ -933,6 +1709,8 @@ export class Viewport3D {
         } catch {
             // ignore
         }
+        this.webglGtaoPass = null;
+        this.webglComposer = null;
         this.aoPass = null;
         this.bloomPass = null;
         this.scenePass = null;
@@ -943,31 +1721,73 @@ export class Viewport3D {
         let activeBackend: 'WebGPU' | 'WebGL2' = 'WebGL2';
         let usedStandardWebGLFallback = false;
 
-        // Use battle-tested WebGLRenderer directly (avoids Three.js r182 WebGPURenderer
-        // stale modelWorldMatrix caching on animated multi-primitive lid meshes).
-        const THREE_GL = await import('three');
-        if (this.disposed) return;
-        this.renderer = new THREE_GL.WebGLRenderer({
-            antialias: true,
-            alpha: false,
-            preserveDrawingBuffer: true,
-        });
-        activeBackend = 'WebGL2';
-        usedStandardWebGLFallback = true;
+        // Try WebGPURenderer first when browser exposes WebGPU; fall back cleanly to WebGL2
+        const hasWebGpu = typeof navigator !== 'undefined' && 'gpu' in navigator;
+        if (hasWebGpu) {
+            try {
+                const adapter = await (navigator as any).gpu?.requestAdapter?.();
+                if (adapter) {
+                    const gpuRenderer = new THREE.WebGPURenderer({
+                        antialias: true,
+                        alpha: false,
+                        preserveDrawingBuffer: true,
+                    } as any);
+                    await gpuRenderer.init();
+                    if (this.disposed) {
+                        gpuRenderer.dispose();
+                        return;
+                    }
+                    this.renderer = gpuRenderer;
+                    activeBackend = gpuRenderer?.backend?.isWebGPUBackend ? 'WebGPU' : 'WebGL2';
+                }
+            } catch (err) {
+                console.warn('[Paco 3D] WebGPURenderer init failed, falling back to WebGL2:', err);
+                this.renderer = null;
+            }
+        }
+
+        if (!this.renderer) {
+            const THREE_GL = await import('three');
+            if (this.disposed) return;
+            this.renderer = new THREE_GL.WebGLRenderer({
+                antialias: true,
+                alpha: false,
+                preserveDrawingBuffer: true,
+            });
+            activeBackend = 'WebGL2';
+            usedStandardWebGLFallback = true;
+        }
 
         const w = Math.max(1, this.container.clientWidth);
         const h = Math.max(1, this.container.clientHeight);
         this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
         this.renderer.setSize(w, h);
+        if (this.webglComposer) {
+            this.webglComposer.setSize(w, h);
+        }
         this.renderer.toneMapping = THREE.NeutralToneMapping;
         this.renderer.toneMappingExposure = this.lighting.exposure;
         this.renderer.outputColorSpace = THREE.SRGBColorSpace;
         if (this.renderer.shadowMap) {
             this.renderer.shadowMap.enabled = true;
-            this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            this.renderer.shadowMap.type = THREE.PCFShadowMap;
         }
 
         this.paperBumpTex = createPaperGrainBumpTexture(this.getMaxAnisotropy());
+        this.kraftSurface = new KraftSurfaceComposer(this.getMaxAnisotropy());
+        // Fast 256px initial surface so startup renders in <1s; full 2K settles off-thread in Web Worker
+        this.kraftSurface.rebuild(
+            this.materialSettings,
+            getSubstrateRoughness(this.store.product),
+            this.store.product.isDarkSubstrate,
+            false
+        );
+        void this.kraftSurface.loadTextures(() => {
+            if (!this.disposed) {
+                this.applyKraftSurfaceToMaterials(false);
+                this.scheduleStaggeredHighResSettle(false);
+            }
+        });
 
         this.container.innerHTML = '';
         this.container.appendChild(this.renderer.domElement);
@@ -998,20 +1818,19 @@ export class Viewport3D {
         this.controls.minDistance = 0.14;
         this.controls.maxDistance = 1.8;
         this.controls.maxPolarAngle = Math.PI * 0.49;
+        this.controls.addEventListener('change', () => this.requestRender(4));
 
         this.resizeObserver = new ResizeObserver(() => this.handleResize());
         this.resizeObserver.observe(this.container);
 
-        this.initPostProcessing();
+        await this.initPostProcessing();
 
         this.status.backend = activeBackend;
-        this.status.postProcessingActive = this.postProcessing !== null;
+        this.status.postProcessingActive =
+            this.postProcessing !== null || this.webglComposer !== null;
         this.onStatusChange({ ...this.status });
 
         await this.loadProductRig(this.store.product);
-        this.updateLidTextures();
-        this.applyLidProgress(this.store.data.lidOpenProgress);
-        this.resetCamera();
         this.startLoop();
     }
 
@@ -1032,6 +1851,10 @@ export class Viewport3D {
         this.camera.aspect = w / h;
         this.camera.updateProjectionMatrix();
         this.renderer.setSize(w, h);
+        if (this.webglComposer) {
+            this.webglComposer.setSize(w, h);
+        }
+        this.requestRender(2);
     }
 
     private clearBoxRoot(): void {
@@ -1045,6 +1868,8 @@ export class Viewport3D {
         this.flapPivot = null;
         this.outsideLidMat = null;
         this.insideLidMat = null;
+        this.outsideLidOverlayMesh = null;
+        this.insideLidOverlayMesh = null;
         this.baseSubstrateMat = null;
         this.interiorSubstrateMat = null;
         while (this.boxRoot.children.length > 0) {
@@ -1067,8 +1892,6 @@ export class Viewport3D {
         const hd = product.depthMm * MM_TO_SCENE * 0.5;
         const h = product.heightMm * MM_TO_SCENE;
         const t = product.boardThicknessMm * MM_TO_SCENE;
-        const meshName = String(mesh.name || '').toLowerCase();
-        const isFoldPart = meshName.includes('subflap') || meshName.includes('hinge');
 
         const baseAo = new Float32Array(count);
         const colors = new Float32Array(count * 3);
@@ -1130,14 +1953,13 @@ export class Viewport3D {
             const cornerFactor = 0.35 + 0.65 * Math.max(cx, cz) * (0.4 + 0.6 * Math.min(cx, cz));
 
             const interiorOcc = insideTray ? (0.12 + 0.24 * depthFrac * cornerFactor) * inward : 0;
-            const creaseOcc = isFoldPart ? 0.06 + 0.12 * (1 - Math.abs(wny)) : 0;
             const groundOcc =
                 wy < 0.014
                     ? (1.0 - Math.max(0, wy) / 0.014) * (wny < 0.2 ? 0.13 : 0.04)
                     : 0;
             const overhangOcc = wny < -0.25 && wy > t * 1.4 ? (-wny - 0.25) * 0.12 : 0;
 
-            const occ = Math.max(0, Math.min(0.52, interiorOcc + creaseOcc + groundOcc + overhangOcc));
+            const occ = Math.max(0, Math.min(0.52, interiorOcc + groundOcc + overhangOcc));
             const ao = 1.0 - occ;
             baseAo[i] = ao;
 
@@ -1244,11 +2066,15 @@ export class Viewport3D {
             };
         }
 
+        const tRig = performance.now();
         this.onStatusChange({ ...this.status });
-        this.applyLightingToScene();
-        this.updateLidTextures();
+        this.applyLightingToScene({ updateBevel: false, updateAo: true });
+        this.applyKraftSurfaceToMaterials(false, true);
+        this.updateLidTextures(false);
         this.applyLidProgress(this.store.data.lidOpenProgress);
         this.resetCamera();
+        this.recordPerfOp(`Load ${product.ref}`, performance.now() - tRig);
+        this.scheduleStaggeredHighResSettle(false);
     }
 
     private emitLoadProgress(state: LoadProgressState): void {
@@ -1358,6 +2184,33 @@ export class Viewport3D {
             const baseRough = getSubstrateRoughness(product);
             const baseEnv = product.isDarkSubstrate ? 0.85 : 0.72;
 
+            const ensureBaseMat = () => {
+                if (!this.baseSubstrateMat) {
+                    this.baseSubstrateMat = new THREE.MeshPhysicalMaterial({
+                        color: new THREE.Color(product.surfaceHex),
+                        roughness: this.kraftSurface ? 1.0 : baseRough,
+                        metalness: 0.0,
+                        map: this.kraftSurface ? this.kraftSurface.albedoModTex : null,
+                        normalMap: this.kraftSurface ? this.kraftSurface.normalTex : null,
+                        roughnessMap: this.kraftSurface ? this.kraftSurface.roughnessTex : null,
+                        bumpMap: this.kraftSurface ? null : this.paperBumpTex,
+                        bumpScale: 0.00035,
+                        envMapIntensity: baseEnv,
+                        vertexColors: true,
+                        side: THREE.DoubleSide,
+                        sheen: this.materialSettings.paperSheen,
+                        sheenRoughness: 0.68,
+                        sheenColor: new THREE.Color(product.surfaceHex).lerp(
+                            new THREE.Color('#ffffff'),
+                            product.isDarkSubstrate ? 0.28 : 0.10
+                        ),
+                    });
+                }
+                return this.baseSubstrateMat;
+            };
+
+            const overlaysToAdd: Array<{ host: THREE.Object3D; overlay: THREE.Mesh }> = [];
+
             root.traverse((obj: any) => {
                 if (obj.isMesh) {
                     obj.castShadow = true;
@@ -1366,43 +2219,57 @@ export class Viewport3D {
                         this.skinnedMeshes.push(obj);
                     }
                     const matName = (obj.material?.name || obj.name || '').toLowerCase();
-                    if (matName.includes('print_lid_outside')) {
-                        this.outsideLidMat = new THREE.MeshPhysicalMaterial({
-                            color: new THREE.Color(product.surfaceHex),
+                    if (matName.includes('print_lid_outside') || matName.includes('print_lid_inside')) {
+                        const isOutside = matName.includes('print_lid_outside');
+                        // 1. Separate transparent Design Overlay mesh keeps TEXCOORD_0 [0..1] artwork UVs
+                        const overlayGeo = obj.geometry.clone();
+                        const overlayMat = new THREE.MeshPhysicalMaterial({
+                            color: new THREE.Color(0xffffff),
                             roughness: baseRough,
                             metalness: 0.0,
-                            bumpMap: this.paperBumpTex,
-                            bumpScale: 0.00035,
                             envMapIntensity: baseEnv,
+                            transparent: true,
+                            depthWrite: false,
+                            polygonOffset: true,
+                            polygonOffsetFactor: -2,
+                            polygonOffsetUnits: -2,
                         });
-                        obj.material = this.outsideLidMat;
-                    } else if (matName.includes('print_lid_inside')) {
-                        this.insideLidMat = new THREE.MeshPhysicalMaterial({
-                            color: new THREE.Color(product.surfaceHex),
-                            roughness: baseRough,
-                            metalness: 0.0,
-                            bumpMap: this.paperBumpTex,
-                            bumpScale: 0.00035,
-                            envMapIntensity: baseEnv,
-                        });
-                        obj.material = this.insideLidMat;
-                    } else {
-                        if (!this.baseSubstrateMat) {
-                            this.baseSubstrateMat = new THREE.MeshPhysicalMaterial({
-                                color: new THREE.Color(product.surfaceHex),
-                                roughness: baseRough,
-                                metalness: 0.0,
-                                bumpMap: this.paperBumpTex,
-                                bumpScale: 0.00035,
-                                envMapIntensity: baseEnv,
-                                vertexColors: true,
-                            });
+                        const overlayMesh = new THREE.Mesh(overlayGeo, overlayMat);
+                        overlayMesh.name = isOutside ? 'design_overlay_outside' : 'design_overlay_inside';
+                        overlayMesh.position.copy(obj.position);
+                        overlayMesh.quaternion.copy(obj.quaternion);
+                        overlayMesh.scale.copy(obj.scale);
+                        overlayMesh.castShadow = false;
+                        overlayMesh.receiveShadow = true;
+                        overlayMesh.renderOrder = 2;
+                        if (obj.parent) {
+                            overlaysToAdd.push({ host: obj.parent, overlay: overlayMesh });
+                        }
+                        if (isOutside) {
+                            this.outsideLidMat = overlayMat;
+                            this.outsideLidOverlayMesh = overlayMesh;
+                        } else {
+                            this.insideLidMat = overlayMat;
+                            this.insideLidOverlayMesh = overlayMesh;
+                        }
+
+                        // 2. Base lid mesh switches to TEXCOORD_1 (meter UVs) & shares exact baseSubstrateMat!
+                        const uv1 = obj.geometry.getAttribute('uv1');
+                        if (uv1) {
+                            obj.geometry.setAttribute('uv', uv1);
                         }
                         this.computeMeshCavityAo(obj, product);
-                        obj.material = this.baseSubstrateMat;
+                        obj.material = ensureBaseMat();
+                    } else {
+                        this.computeMeshCavityAo(obj, product);
+                        obj.material = ensureBaseMat();
                     }
                 }
             });
+
+            for (const { host, overlay } of overlaysToAdd) {
+                host.add(overlay);
+            }
 
             if (gltf.animations && gltf.animations.length > 0) {
                 this.mixer = new THREE.AnimationMixer(root);
@@ -1622,19 +2489,25 @@ export class Viewport3D {
         });
     }
 
-    updateLidTextures(): void {
+    updateLidTextures(highRes = true, scheduleBgHighRes = false): void {
         if (this.disposed) return;
         const product = this.store.product;
         const maxAniso = this.getMaxAnisotropy();
         const baseRough = getSubstrateRoughness(product);
         const baseEnv = product.isDarkSubstrate ? 0.85 : 0.72;
+        const rebuiltZones = new Set<PrintZone>();
 
         const syncTex = (
             existing: THREE.CanvasTexture | null,
             canvas: HTMLCanvasElement,
             isSRGB: boolean
         ): THREE.CanvasTexture => {
-            if (existing && existing.image === canvas) {
+            if (
+                existing &&
+                existing.image === canvas &&
+                existing.userData._w === canvas.width &&
+                existing.userData._h === canvas.height
+            ) {
                 existing.anisotropy = maxAniso;
                 existing.generateMipmaps = true;
                 existing.needsUpdate = true;
@@ -1645,24 +2518,34 @@ export class Viewport3D {
             tex.colorSpace = isSRGB ? THREE.SRGBColorSpace : THREE.NoColorSpace;
             tex.generateMipmaps = true;
             tex.anisotropy = maxAniso;
+            tex.userData._w = canvas.width;
+            tex.userData._h = canvas.height;
             tex.needsUpdate = true;
             return tex;
         };
 
-        const applyZoneMaterial = (zoneId: PrintZone, mat: THREE.MeshPhysicalMaterial | null) => {
+        const applyZoneMaterial = (
+            zoneId: PrintZone,
+            mat: THREE.MeshPhysicalMaterial | null,
+            overlayMesh: THREE.Mesh | null
+        ) => {
             if (!mat) return;
             const zoneState = this.store.data.zones[zoneId];
             const isFoil = zoneState.printMethod === 'foliedruk';
             const isDeboss = zoneState.printMethod === 'diepdruk';
-            const substrateHex = product.surfaceHex;
+            const isOverlay = Boolean(overlayMesh);
 
             if (zoneState.enabled && zoneState.artwork) {
+                if (overlayMesh) overlayMesh.visible = true;
                 const holder = this.zoneTextures[zoneId];
-                holder.set = generateLidTextures(this.store, zoneId, holder.set || undefined);
+                holder.set = generateLidTextures(this.store, zoneId, holder.set || undefined, {
+                    debossBlurPx: this.materialSettings.debossBlurPx,
+                });
+
                 holder.color = syncTex(holder.color, holder.set.colorCanvas, true);
                 holder.metal = syncTex(holder.metal, holder.set.metalnessCanvas, false);
                 holder.rough = syncTex(holder.rough, holder.set.roughnessCanvas, false);
-                holder.bump = syncTex(holder.bump, holder.set.bumpCanvas, false);
+                holder.mask = syncTex(holder.mask ?? null, holder.set.artworkMaskCanvas, false);
 
                 mat.color.setHex(0xffffff);
                 mat.map = holder.color;
@@ -1670,27 +2553,73 @@ export class Viewport3D {
                 mat.metalness = isFoil ? 1.0 : 0.0;
                 mat.roughnessMap = holder.rough;
                 mat.roughness = 1.0;
-                mat.bumpMap = holder.bump;
-                mat.bumpScale = isDeboss ? 0.0036 : isFoil ? 0.0012 : 0.0008;
                 mat.envMapIntensity = baseEnv;
+
+                if (isOverlay) {
+                    if (isDeboss && this.kraftSurface) {
+                        const deb = this.kraftSurface.buildDebossOverlay(
+                            holder.set.bumpCanvas,
+                            this.materialSettings.debossBumpScale,
+                            holder.debossNormalCanvas,
+                            holder.debossAlphaCanvas
+                        );
+                        holder.debossNormalCanvas = deb.normalCanvas;
+                        holder.debossAlphaCanvas = deb.alphaCanvas;
+                        holder.debossNormal = syncTex(holder.debossNormal ?? null, deb.normalCanvas, false);
+                        holder.debossAlpha = syncTex(holder.debossAlpha ?? null, deb.alphaCanvas, false);
+                        mat.normalMap = holder.debossNormal;
+                        mat.normalScale.set(1.0, 1.0);
+                        mat.alphaMap = holder.debossAlpha;
+                        mat.bumpMap = null;
+                    } else {
+                        // Seamless pixel-aligned kraft fiber bleed-through via TEXCOORD_1 (channel=1)
+                        mat.alphaMap = holder.mask;
+                        if (this.kraftSurface) {
+                            const useBaked =
+                                this.textureMode === 'baked' && this.kraftSurface.hasBakedTextures;
+                            const designScale = Math.max(
+                                0,
+                                Math.min(1, this.materialSettings.lidTextureScale)
+                            );
+                            mat.normalMap =
+                                designScale > 0.005
+                                    ? useBaked
+                                        ? this.kraftSurface.designBakedNormalTex
+                                        : this.kraftSurface.designNormalTex
+                                    : null;
+                            mat.normalScale.set(designScale, designScale);
+                        } else {
+                            mat.normalMap = null;
+                        }
+                        mat.bumpMap = null;
+                    }
+                    mat.transparent = true;
+                    mat.depthWrite = false;
+                } else {
+                    mat.transparent = false;
+                    mat.alphaMap = null;
+                    mat.bumpMap = holder.bump;
+                }
                 mat.needsUpdate = true;
             } else {
-                mat.map = null;
-                mat.metalnessMap = null;
-                mat.roughnessMap = null;
-                mat.bumpMap = this.paperBumpTex;
-                mat.bumpScale = 0.00035;
-                mat.metalness = 0.0;
-                mat.roughness = baseRough;
-                mat.envMapIntensity = baseEnv;
-                mat.color.set(substrateHex);
-                mat.needsUpdate = true;
+                if (overlayMesh) {
+                    overlayMesh.visible = false;
+                } else {
+                    mat.map = null;
+                    mat.alphaMap = null;
+                    mat.metalnessMap = null;
+                    mat.roughnessMap = null;
+                    mat.metalness = 0.0;
+                    mat.roughness = baseRough;
+                    mat.color.set(product.surfaceHex);
+                    mat.needsUpdate = true;
+                }
             }
         };
 
-        applyZoneMaterial('outside_lid', this.outsideLidMat);
-        applyZoneMaterial('inside_lid', this.insideLidMat);
-        this.applyEdgeBevelToMaterials();
+        applyZoneMaterial('outside_lid', this.outsideLidMat, this.outsideLidOverlayMesh);
+        applyZoneMaterial('inside_lid', this.insideLidMat, this.insideLidOverlayMesh);
+        this.requestRender(2);
     }
 
     applyLidProgress(progress: number): void {
@@ -1711,9 +2640,21 @@ export class Viewport3D {
                 mesh.updateMatrix();
                 mesh.matrixWorldNeedsUpdate = true;
             }
+            this.currentRigRoot.position.y = 0;
             this.currentRigRoot.updateMatrixWorld(true);
             for (const sm of this.skinnedMeshes) {
                 sm.skeleton?.update?.();
+            }
+            // Floor-clamp guard: ONLY needed for 8191 A4 whose deep lid dips below Y=0 mid-unfold
+            if (this.store.product.ref === '8191') {
+                const animBox = new THREE.Box3().setFromObject(this.currentRigRoot);
+                if (isFinite(animBox.min.y) && animBox.min.y < 0) {
+                    this.currentRigRoot.position.y = -animBox.min.y;
+                    this.currentRigRoot.updateMatrixWorld(true);
+                    for (const sm of this.skinnedMeshes) {
+                        sm.skeleton?.update?.();
+                    }
+                }
             }
         } else {
             if (this.lidPivot) {
@@ -1728,6 +2669,7 @@ export class Viewport3D {
         const cavityFactor = this.getDynamicCavityFactor(clamped);
         this.applyAoStrengthToMeshes(this.lighting.aoStrength * cavityFactor);
         this.updateContactShadowForProgress(clamped);
+        this.requestRender(2);
     }
 
     /**
@@ -1805,6 +2747,7 @@ export class Viewport3D {
 
         // Crisp 3/4 product-photography hero angle (azimuth ~34°, elevation ~30°)
         this.setCameraSpherical(0, targetY, 0, dist, 34, 30);
+        this.requestRender(3);
     }
 
     frameForProgress(progress: number): void {
@@ -1959,24 +2902,60 @@ export class Viewport3D {
     }
 
     private startLoop(): void {
-        const tick = () => {
+        this.perfLastReportTs = performance.now();
+        const tick = (now: number) => {
             if (this.disposed) return;
             this.rafId = requestAnimationFrame(tick);
             if (this.isCapturing) return;
-            if (this.controls) this.controls.update();
+
+            const controlsMoved = this.controls ? Boolean(this.controls.update()) : false;
+            const shouldRender = controlsMoved || this.needsRender || this.renderGraceFrames > 0;
+            if (!shouldRender) {
+                if (!this.isIdleRendered) {
+                    this.isIdleRendered = true;
+                    this.perfFrames = 0;
+                    this.perfFrameMsSum = 0;
+                    this.perfLastReportTs = now;
+                    this.renderPerfHud(0, 0, true);
+                }
+                return;
+            }
+            this.needsRender = false;
+            if (this.renderGraceFrames > 0) this.renderGraceFrames--;
+
+            const tStart = performance.now();
             if (this.postProcessing && this.isAnyFxEnabled()) {
                 try {
                     this.postProcessing.render();
-                    return;
                 } catch (err) {
                     console.warn('[Paco 3D] Runtime PostProcessing fallback:', err);
                     this.disposePostProcessing();
                     this.status.postProcessingActive = false;
                     this.onStatusChange({ ...this.status });
+                    if (this.renderer) this.renderer.render(this.scene, this.camera);
                 }
-            }
-            if (this.renderer) {
+            } else if (this.webglComposer && this.fx.gtaoEnabled && this.lighting.aoStrength > 0.005) {
+                try {
+                    this.webglComposer.render();
+                } catch (err) {
+                    console.warn('[Paco 3D] WebGL2 GTAO render fallback:', err);
+                    this.disposePostProcessing();
+                    if (this.renderer) this.renderer.render(this.scene, this.camera);
+                }
+            } else if (this.renderer) {
                 this.renderer.render(this.scene, this.camera);
+            }
+            const frameMs = performance.now() - tStart;
+            this.perfFrames++;
+            this.perfFrameMsSum += frameMs;
+            const elapsed = now - this.perfLastReportTs;
+            if (elapsed >= 350) {
+                const fps = (this.perfFrames * 1000) / elapsed;
+                const avgMs = this.perfFrameMsSum / Math.max(1, this.perfFrames);
+                this.renderPerfHud(fps, avgMs, false);
+                this.perfFrames = 0;
+                this.perfFrameMsSum = 0;
+                this.perfLastReportTs = now;
             }
         };
         this.rafId = requestAnimationFrame(tick);
@@ -1984,6 +2963,7 @@ export class Viewport3D {
 
     dispose(): void {
         this.disposed = true;
+        this.cancelPendingMaterialWork();
         if (this.rafId) cancelAnimationFrame(this.rafId);
         if (this.resizeObserver) this.resizeObserver.disconnect();
         if (this.controls) this.controls.dispose();
@@ -1996,6 +2976,7 @@ export class Viewport3D {
             if (h.bump) h.bump.dispose();
         }
         if (this.paperBumpTex) this.paperBumpTex.dispose();
+        if (this.kraftSurface) this.kraftSurface.dispose();
         if (this.lidBevelNormalTex) this.lidBevelNormalTex.dispose();
         if (this.bodyBevelNormalTex) this.bodyBevelNormalTex.dispose();
         if (this.envTexture?.dispose) this.envTexture.dispose();

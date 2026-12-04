@@ -7,6 +7,7 @@ export interface LidTextureSet {
     metalnessCanvas: HTMLCanvasElement;
     roughnessCanvas: HTMLCanvasElement;
     bumpCanvas: HTMLCanvasElement;
+    artworkMaskCanvas: HTMLCanvasElement;
     widthPx: number;
     heightPx: number;
 }
@@ -221,10 +222,15 @@ function drawStyledArtwork(
  * Generates synchronized 1:1 PBR canvas textures (Color, Metalness, Roughness, Bump)
  * for a specific 3D product rig lid print zone (`outside_lid` or `inside_lid`).
  */
+export interface LidTextureOptions {
+    debossBlurPx?: number;
+}
+
 export function generateLidTextures(
     store: ConfiguratorStore,
     zoneId: PrintZone,
-    existing?: LidTextureSet
+    existing?: LidTextureSet,
+    options?: LidTextureOptions
 ): LidTextureSet {
     const product = store.product;
     const aspect = product.widthMm / product.depthMm;
@@ -246,6 +252,10 @@ export function generateLidTextures(
     const bumpCanvas =
         existing && existing.widthPx === widthPx && existing.heightPx === heightPx
             ? existing.bumpCanvas
+            : createOffscreen(widthPx, heightPx);
+    const artworkMaskCanvas =
+        existing && existing.widthPx === widthPx && existing.heightPx === heightPx
+            ? existing.artworkMaskCanvas
             : createOffscreen(widthPx, heightPx);
 
     const substrateHex = product.surfaceHex;
@@ -276,18 +286,15 @@ export function generateLidTextures(
     rCtx.fillStyle = `rgb(${baseRoughByte},${baseRoughByte},${baseRoughByte})`;
     rCtx.fillRect(0, 0, widthPx, heightPx);
 
-    // 4. Bump Map (neutral surface = rgb(210) with subtle kraft micro-grain)
+    // 4. Bump Map (clean neutral surface = rgb(230) so debossing bump has pure physical relief)
     const bCtx = bumpCanvas.getContext('2d')!;
-    bCtx.fillStyle = 'rgb(210,210,210)';
+    bCtx.fillStyle = 'rgb(230,230,230)';
     bCtx.fillRect(0, 0, widthPx, heightPx);
-    bCtx.save();
-    for (let i = 0; i < 2400; i++) {
-        const bx = (((i * 613) % 1009) / 1009) * widthPx;
-        const by = (((i * 389) % 1013) / 1013) * heightPx;
-        bCtx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.035)' : 'rgba(0,0,0,0.035)';
-        bCtx.fillRect(bx, by, 2, 1.5);
-    }
-    bCtx.restore();
+
+    // 5. Artwork Coverage Mask (black = bare kraft 100%, white = printed design area)
+    const maskCtx = artworkMaskCanvas.getContext('2d')!;
+    maskCtx.fillStyle = '#000000';
+    maskCtx.fillRect(0, 0, widthPx, heightPx);
 
     const zone = store.data.zones[zoneId];
     const artwork = zone.enabled ? zone.artwork : null;
@@ -299,13 +306,6 @@ export function generateLidTextures(
         const cy = (product.depthMm / 2 + zone.offsetYMm) * pxPerMm;
         const rotRad = ((zone.rotationDeg || 0) * Math.PI) / 180;
 
-        cCtx.save();
-        cCtx.translate(cx, cy);
-        if (rotRad !== 0) cCtx.rotate(rotRad);
-        drawStyledArtwork(cCtx, store, zoneId, artwork, -artW / 2, -artH / 2, artW, artH, substrateHex);
-        cCtx.restore();
-
-        // Paint artwork mask into metalness, roughness, and bump maps
         const tw = Math.max(4, Math.round(artW));
         const th = Math.max(4, Math.round(artH));
         const method = zone.printMethod;
@@ -326,6 +326,20 @@ export function generateLidTextures(
             targetCtx.restore();
         };
 
+        paintChannel(maskCtx, '#ffffff');
+
+        if (method === 'diepdruk') {
+            // Physically-based blind debossing: NO fake 2D highlight/shadow in albedo;
+            // only subtle compressed-fiber cavity darkening + real multi-pass blurred bump map.
+            paintChannel(cCtx, product.isDarkSubstrate ? 'rgba(0,0,0,0.12)' : 'rgba(0,0,0,0.055)', 2.0);
+        } else {
+            cCtx.save();
+            cCtx.translate(cx, cy);
+            if (rotRad !== 0) cCtx.rotate(rotRad);
+            drawStyledArtwork(cCtx, store, zoneId, artwork, -artW / 2, -artH / 2, artW, artH, substrateHex);
+            cCtx.restore();
+        }
+
         if (method === 'foliedruk') {
             const foil = FOIL_PRESETS[zone.foilPrimary];
             const metalByte = Math.round(foil.pbrMetalness * 255);
@@ -336,8 +350,12 @@ export function generateLidTextures(
             paintChannel(rCtx, `rgb(${roughByte},${roughByte},${roughByte})`);
             paintChannel(bCtx, 'rgb(140,140,140)', 1);
         } else if (method === 'diepdruk') {
-            paintChannel(rCtx, 'rgb(228,228,228)');
-            paintChannel(bCtx, 'rgb(20,20,20)', 1.6);
+            // Multi-pass blurred height ramp (matching Houdini Blur Texture) for smooth sloped die walls
+            const blurBase = Math.max(0.5, options?.debossBlurPx ?? 5.0);
+            paintChannel(rCtx, 'rgb(218,218,218)', 1.2);
+            paintChannel(bCtx, 'rgb(145,145,145)', blurBase * 1.5);
+            paintChannel(bCtx, 'rgb(78,78,78)', blurBase * 0.9);
+            paintChannel(bCtx, 'rgb(24,24,24)', blurBase * 0.55);
         } else if (method === 'zeefdruk') {
             paintChannel(rCtx, 'rgb(122,122,122)');
             paintChannel(bCtx, 'rgb(245,245,245)', 0.5);
@@ -353,6 +371,7 @@ export function generateLidTextures(
         metalnessCanvas,
         roughnessCanvas,
         bumpCanvas,
+        artworkMaskCanvas,
         widthPx,
         heightPx,
     };
@@ -1170,7 +1189,7 @@ export class DrukproefCanvas2D {
             this.lidRect = { x: lidX, y: lidY, w: lidPxW, h: lidPxH, pxPerMm };
         }
 
-        const substrateHex = isOutside ? product.surfaceHex : product.interiorHex;
+        const substrateHex = product.surfaceHex2d ?? (isOutside ? product.surfaceHex : product.interiorHex);
 
         // Subtle shadow behind box blueprint in live workspace
         if (!isExport) {

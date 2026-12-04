@@ -531,10 +531,15 @@ async function renderPdfOrAiToAsset(
     originalBytes: Uint8Array
 ): Promise<ArtworkAsset> {
     const pdfjs = await import('pdfjs-dist');
-    pdfjs.GlobalWorkerOptions.workerSrc = new URL(
-        'pdfjs-dist/build/pdf.worker.min.mjs',
-        import.meta.url
-    ).toString();
+    try {
+        const workerMod = await import('pdfjs-dist/build/pdf.worker.min.mjs?url');
+        pdfjs.GlobalWorkerOptions.workerSrc = workerMod.default;
+    } catch {
+        pdfjs.GlobalWorkerOptions.workerSrc = new URL(
+            'pdfjs-dist/build/pdf.worker.min.mjs',
+            import.meta.url
+        ).toString();
+    }
 
     // Pass a detached copy so originalBytes stays intact for 01_Original_Artwork/
     const loadingTask = pdfjs.getDocument({ data: originalBytes.slice() });

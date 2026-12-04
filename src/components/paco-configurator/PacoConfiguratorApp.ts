@@ -48,6 +48,7 @@ import {
     type LightingPresetId,
     type LightingSettings,
     type LoadProgressState,
+    type MaterialSettings,
     type PostProcessingSettings,
     type ViewportStatus,
 } from './viewport3d';
@@ -157,6 +158,7 @@ export class PacoConfiguratorApp {
         this.applyReviewModeDOM(this.isReviewMode);
         this.syncAllUI();
         this.syncLightingUI(this.viewport3d.getLightingSettings());
+        this.syncMaterialUI(this.viewport3d.getMaterialSettings());
         this.syncPostProcessingUI(this.viewport3d.getPostProcessingSettings());
         this.canvas2d.render();
 
@@ -195,7 +197,12 @@ export class PacoConfiguratorApp {
             reason === 'placement' ||
             reason === 'placement-commit'
         ) {
-            this.viewport3d.updateLidTextures();
+            // Yield 1 animation frame so clicked buttons/UI highlight immediately, then preview + Web Worker 2K
+            requestAnimationFrame(() => {
+                if (!this.disposed) {
+                    this.viewport3d.updateLidTextures(false, true);
+                }
+            });
         }
         if (reason === 'all' || reason === 'lid' || reason === 'zone') {
             this.viewport3d.applyLidProgress(this.store.data.lidOpenProgress);
@@ -562,26 +569,180 @@ export class PacoConfiguratorApp {
             this.viewport3d.resetCamera();
         });
 
-        // Collapsible Lighting Debug Popover (closed by default)
-        const lightingToggleBtn = document.getElementById('paco-lighting-toggle');
-        const lightingPopover = document.getElementById('paco-lighting-popover');
-        const lightingCloseBtn = document.getElementById('paco-lighting-close');
+        // Mutually exclusive Studio Popovers: Lighting, Material, Post-FX (closed by default)
+        const studioPopovers: Array<{
+            id: 'lighting' | 'material' | 'fx';
+            btn: HTMLElement | null;
+            panel: HTMLElement | null;
+            closeBtn: HTMLElement | null;
+        }> = [
+            {
+                id: 'lighting',
+                btn: document.getElementById('paco-lighting-toggle'),
+                panel: document.getElementById('paco-lighting-popover'),
+                closeBtn: document.getElementById('paco-lighting-close'),
+            },
+            {
+                id: 'material',
+                btn: document.getElementById('paco-material-toggle'),
+                panel: document.getElementById('paco-material-popover'),
+                closeBtn: document.getElementById('paco-material-close'),
+            },
+            {
+                id: 'fx',
+                btn: document.getElementById('paco-fx-toggle'),
+                panel: document.getElementById('paco-fx-popover'),
+                closeBtn: document.getElementById('paco-fx-close'),
+            },
+        ];
 
-        const setLightingOpen = (open: boolean) => {
-            if (lightingPopover) lightingPopover.hidden = !open;
-            if (lightingToggleBtn) {
-                lightingToggleBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
-                lightingToggleBtn.classList.toggle('active', open);
+        const setActiveStudioPopover = (activeId: 'lighting' | 'material' | 'fx' | null) => {
+            for (const entry of studioPopovers) {
+                const open = entry.id === activeId;
+                if (entry.panel) entry.panel.hidden = !open;
+                if (entry.btn) {
+                    entry.btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+                    entry.btn.classList.toggle('active', open);
+                }
             }
         };
 
-        lightingToggleBtn?.addEventListener('click', (e) => {
-            e.stopPropagation();
-            const isOpen = lightingPopover ? !lightingPopover.hidden : false;
-            setLightingOpen(!isOpen);
+        for (const entry of studioPopovers) {
+            entry.btn?.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const isOpen = entry.panel ? !entry.panel.hidden : false;
+                setActiveStudioPopover(isOpen ? null : entry.id);
+            });
+            entry.closeBtn?.addEventListener('click', () => setActiveStudioPopover(null));
+        }
+
+        // Material Layer Tabs (Base1 / Imperfection1 / Imperfection2 / Procedural)
+        const matTabBtns = document.querySelectorAll<HTMLButtonElement>('[data-paco-mat-tab]');
+        const matPanes = document.querySelectorAll<HTMLElement>('[data-paco-mat-pane]');
+        matTabBtns.forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const target = btn.dataset.pacoMatTab;
+                matTabBtns.forEach((b) => {
+                    const active = b.dataset.pacoMatTab === target;
+                    b.classList.toggle('active', active);
+                    b.setAttribute('aria-selected', active ? 'true' : 'false');
+                });
+                matPanes.forEach((pane) => {
+                    pane.hidden = pane.dataset.pacoMatPane !== target;
+                });
+            });
         });
 
-        lightingCloseBtn?.addEventListener('click', () => setLightingOpen(false));
+        const bindMaterialSlider = (id: string, key: keyof MaterialSettings) => {
+            const el = document.getElementById(id) as HTMLInputElement | null;
+            el?.addEventListener('input', () => {
+                const val = parseFloat(el.value);
+                if (!Number.isNaN(val)) {
+                    const next = this.viewport3d.updateMaterialSettings({ [key]: val });
+                    this.syncMaterialUI(next);
+                }
+            });
+        };
+
+        bindMaterialSlider('paco-mat-base-amt', 'baseAmount');
+        bindMaterialSlider('paco-mat-base-scale', 'baseScale');
+        bindMaterialSlider('paco-mat-base-normal', 'baseNormalAmount');
+        bindMaterialSlider('paco-mat-base-rgamma', 'baseRoughGamma');
+        bindMaterialSlider('paco-mat-base-rlift', 'baseRoughLift');
+        bindMaterialSlider('paco-mat-base-rgain', 'baseRoughGain');
+        bindMaterialSlider('paco-mat-base-col', 'baseColorAmount');
+        bindMaterialSlider('paco-mat-base-cgamma', 'baseColorGamma');
+        bindMaterialSlider('paco-mat-sheen', 'paperSheen');
+        bindMaterialSlider('paco-mat-lid-scale', 'lidTextureScale');
+        bindMaterialSlider('paco-mat-deboss-bump', 'debossBumpScale');
+        bindMaterialSlider('paco-mat-deboss-blur', 'debossBlurPx');
+        bindMaterialSlider('paco-mat-scratch-amt', 'scratchAmount');
+        bindMaterialSlider('paco-mat-scratch-scale', 'scratchScale');
+        bindMaterialSlider('paco-mat-scratch-bump', 'scratchBumpAmount');
+        bindMaterialSlider('paco-mat-scratch-rough', 'scratchRoughAmount');
+        bindMaterialSlider('paco-mat-scratch-col', 'scratchColorAmount');
+        bindMaterialSlider('paco-mat-scratch-cgamma', 'scratchColorGamma');
+        bindMaterialSlider('paco-mat-smudge-amt', 'smudgeAmount');
+        bindMaterialSlider('paco-mat-smudge-scale', 'smudgeScale');
+        bindMaterialSlider('paco-mat-smudge-col', 'smudgeColorAmount');
+        bindMaterialSlider('paco-mat-smudge-gamma', 'smudgeColorGamma');
+        bindMaterialSlider('paco-mat-smudge-rough', 'smudgeRoughAmount');
+        bindMaterialSlider('paco-mat-proc-amt', 'procAmount');
+        bindMaterialSlider('paco-mat-proc-scale', 'procScale');
+        bindMaterialSlider('paco-mat-proc-gamma', 'procGamma');
+        bindMaterialSlider('paco-mat-proc-bump', 'procBumpAmount');
+        bindMaterialSlider('paco-mat-proc-rough', 'procRoughAmount');
+        bindMaterialSlider('paco-mat-proc-col', 'procColorAmount');
+        bindMaterialSlider('paco-mat-proc-cgamma', 'procColorGamma');
+
+        document.getElementById('paco-mat-reset')?.addEventListener('click', () => {
+            const next = this.viewport3d.resetMaterialSettings();
+            this.syncMaterialUI(next);
+        });
+
+        const syncTexModeButtons = () => {
+            const mode = this.viewport3d.getTextureMode();
+            const hasBaked = this.viewport3d.hasBakedTextures();
+            const liveBtn = document.getElementById('paco-mat-mode-live');
+            const bakedBtn = document.getElementById('paco-mat-mode-baked') as HTMLButtonElement | null;
+            const dlBtn = document.getElementById('paco-mat-dl-baked');
+            liveBtn?.classList.toggle('active', mode === 'live');
+            if (bakedBtn) {
+                bakedBtn.disabled = !hasBaked;
+                bakedBtn.classList.toggle('active', mode === 'baked');
+            }
+            if (dlBtn) dlBtn.hidden = !hasBaked;
+        };
+
+        document.querySelectorAll<HTMLButtonElement>('[data-paco-tex-mode]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const mode = btn.dataset.pacoTexMode as 'live' | 'baked' | undefined;
+                if (mode) {
+                    this.viewport3d.setTextureMode(mode);
+                    syncTexModeButtons();
+                }
+            });
+        });
+
+        document.getElementById('paco-mat-bake')?.addEventListener('click', async () => {
+            const bakeBtn = document.getElementById('paco-mat-bake') as HTMLButtonElement | null;
+            if (bakeBtn) {
+                bakeBtn.disabled = true;
+                bakeBtn.textContent = 'Baking…';
+            }
+            await this.viewport3d.bakeCurrentMaterial();
+            if (bakeBtn) {
+                bakeBtn.disabled = false;
+                bakeBtn.textContent = 'Bake';
+            }
+            syncTexModeButtons();
+            this.showToast('Baked universal 2K kraft tile — switched to Baked mode (click Save to export WebP)');
+        });
+
+        document.getElementById('paco-mat-dl-baked')?.addEventListener('click', async () => {
+            await this.viewport3d.downloadBakedTextures();
+            this.showToast('Downloaded kraft_baked_normal/rough/albedo.webp');
+        });
+
+        document.getElementById('paco-mat-copy')?.addEventListener('click', async () => {
+            const payload = JSON.stringify(this.viewport3d.getMaterialSettings(), null, 2);
+            try {
+                await navigator.clipboard.writeText(payload);
+                const lang = this.store.data.language;
+                this.showToast(
+                    lang === 'en'
+                        ? 'Material defaults JSON copied to clipboard.'
+                        : 'Materiaal-standaardwaarden (JSON) gekopieerd.'
+                );
+            } catch {
+                console.log('[Paco Material Defaults]', payload);
+            }
+        });
+
+        document.getElementById('paco-fx-reset')?.addEventListener('click', () => {
+            const fxNext = this.viewport3d.resetPostProcessing();
+            this.syncPostProcessingUI(fxNext);
+        });
 
         document.querySelectorAll<HTMLButtonElement>('[data-paco-light-preset]').forEach((btn) => {
             btn.addEventListener('click', () => {
@@ -597,8 +758,6 @@ export class PacoConfiguratorApp {
             const current = this.viewport3d.getLightingSettings().preset;
             const next = this.viewport3d.setLightingPreset(current);
             this.syncLightingUI(next);
-            const fxNext = this.viewport3d.resetPostProcessing();
-            this.syncPostProcessingUI(fxNext);
         });
 
         const bindLightingSlider = (
@@ -615,11 +774,26 @@ export class PacoConfiguratorApp {
             });
         };
 
+        const bindLightingExposureSlider = (
+            id: string,
+            key: 'keyIntensity' | 'fillAmbient' | 'envIntensity' | 'rimIntensity'
+        ) => {
+            const el = document.getElementById(id) as HTMLInputElement | null;
+            el?.addEventListener('input', () => {
+                const ev = parseFloat(el.value);
+                if (!Number.isNaN(ev)) {
+                    const intensity = ev <= -3.98 ? 0 : Math.pow(2, ev);
+                    const next = this.viewport3d.updateLighting({ [key]: intensity });
+                    this.syncLightingUI(next);
+                }
+            });
+        };
+
         bindLightingSlider('paco-light-angle', 'keyAngleDeg');
-        bindLightingSlider('paco-light-key', 'keyIntensity');
-        bindLightingSlider('paco-light-fill', 'fillAmbient');
-        bindLightingSlider('paco-light-env', 'envIntensity');
-        bindLightingSlider('paco-light-rim', 'rimIntensity');
+        bindLightingExposureSlider('paco-light-key', 'keyIntensity');
+        bindLightingExposureSlider('paco-light-fill', 'fillAmbient');
+        bindLightingExposureSlider('paco-light-env', 'envIntensity');
+        bindLightingExposureSlider('paco-light-rim', 'rimIntensity');
         bindLightingSlider('paco-light-exposure', 'exposure');
         bindLightingSlider('paco-light-shadow-soft', 'shadowSoftness');
         bindLightingSlider('paco-light-shadow-opacity', 'shadowOpacity');
@@ -665,6 +839,19 @@ export class PacoConfiguratorApp {
         bindFxCheck('paco-fx-bloom', 'bloomEnabled');
         bindFxCheck('paco-fx-grain', 'grainEnabled');
         bindFxCheck('paco-fx-ca', 'caEnabled');
+
+        document.querySelectorAll<HTMLButtonElement>('[data-paco-gtao-preset]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const preset = btn.dataset.pacoGtaoPreset as 'subtle' | 'balanced' | 'deep' | undefined;
+                if (preset) {
+                    const next = this.viewport3d.updatePostProcessing({
+                        gtaoEnabled: true,
+                        gtaoPreset: preset,
+                    });
+                    this.syncPostProcessingUI(next);
+                }
+            });
+        });
 
         const bindFxSlider = (
             id: string,
@@ -1341,11 +1528,16 @@ export class PacoConfiguratorApp {
             if (out) out.textContent = fmt(val);
         };
 
+        const toEv = (intensity: number) =>
+            intensity <= 0.001 ? -4.0 : Math.max(-4.0, Math.min(3.0, Math.log2(intensity)));
+        const fmtEv = (ev: number) =>
+            ev <= -3.98 ? 'Off' : `${ev >= 0 ? '+' : ''}${ev.toFixed(2)} EV`;
+
         setSlider('paco-light-angle', 'paco-light-angle-val', s.keyAngleDeg, (v) => `${Math.round(v)}°`);
-        setSlider('paco-light-key', 'paco-light-key-val', s.keyIntensity, (v) => v.toFixed(2));
-        setSlider('paco-light-fill', 'paco-light-fill-val', s.fillAmbient, (v) => v.toFixed(2));
-        setSlider('paco-light-env', 'paco-light-env-val', s.envIntensity, (v) => v.toFixed(2));
-        setSlider('paco-light-rim', 'paco-light-rim-val', s.rimIntensity, (v) => v.toFixed(2));
+        setSlider('paco-light-key', 'paco-light-key-val', toEv(s.keyIntensity), fmtEv);
+        setSlider('paco-light-fill', 'paco-light-fill-val', toEv(s.fillAmbient), fmtEv);
+        setSlider('paco-light-env', 'paco-light-env-val', toEv(s.envIntensity), fmtEv);
+        setSlider('paco-light-rim', 'paco-light-rim-val', toEv(s.rimIntensity), fmtEv);
         setSlider('paco-light-exposure', 'paco-light-exposure-val', s.exposure, (v) => v.toFixed(2));
         setSlider('paco-light-shadow-soft', 'paco-light-shadow-soft-val', s.shadowSoftness, (v) => v.toFixed(1));
         setSlider('paco-light-shadow-opacity', 'paco-light-shadow-opacity-val', s.shadowOpacity, (v) => v.toFixed(2));
@@ -1366,6 +1558,54 @@ export class PacoConfiguratorApp {
         });
     }
 
+    private syncMaterialUI(m: MaterialSettings): void {
+        const setRange = (id: string, valId: string, val: number) => {
+            const el = document.getElementById(id) as HTMLInputElement | null;
+            const out = document.getElementById(valId);
+            if (el) el.value = String(val);
+            if (out) out.textContent = val.toFixed(2);
+        };
+        setRange('paco-mat-base-amt', 'paco-mat-base-amt-val', m.baseAmount);
+        setRange('paco-mat-base-scale', 'paco-mat-base-scale-val', m.baseScale);
+        setRange('paco-mat-base-normal', 'paco-mat-base-normal-val', m.baseNormalAmount);
+        setRange('paco-mat-base-rgamma', 'paco-mat-base-rgamma-val', m.baseRoughGamma);
+        setRange('paco-mat-base-rlift', 'paco-mat-base-rlift-val', m.baseRoughLift);
+        setRange('paco-mat-base-rgain', 'paco-mat-base-rgain-val', m.baseRoughGain);
+        setRange('paco-mat-base-col', 'paco-mat-base-col-val', m.baseColorAmount);
+        setRange('paco-mat-base-cgamma', 'paco-mat-base-cgamma-val', m.baseColorGamma);
+        setRange('paco-mat-sheen', 'paco-mat-sheen-val', m.paperSheen);
+        const lidScaleEl = document.getElementById('paco-mat-lid-scale') as HTMLInputElement | null;
+        const lidScaleOut = document.getElementById('paco-mat-lid-scale-val');
+        if (lidScaleEl) lidScaleEl.value = String(m.lidTextureScale);
+        if (lidScaleOut) lidScaleOut.textContent = `${Math.round(m.lidTextureScale * 100)}%`;
+        const debBumpEl = document.getElementById('paco-mat-deboss-bump') as HTMLInputElement | null;
+        const debBumpOut = document.getElementById('paco-mat-deboss-bump-val');
+        if (debBumpEl) debBumpEl.value = String(m.debossBumpScale);
+        if (debBumpOut) debBumpOut.textContent = m.debossBumpScale.toFixed(2);
+        const debBlurEl = document.getElementById('paco-mat-deboss-blur') as HTMLInputElement | null;
+        const debBlurOut = document.getElementById('paco-mat-deboss-blur-val');
+        if (debBlurEl) debBlurEl.value = String(m.debossBlurPx);
+        if (debBlurOut) debBlurOut.textContent = `${m.debossBlurPx.toFixed(1)} px`;
+        setRange('paco-mat-scratch-amt', 'paco-mat-scratch-amt-val', m.scratchAmount);
+        setRange('paco-mat-scratch-scale', 'paco-mat-scratch-scale-val', m.scratchScale);
+        setRange('paco-mat-scratch-bump', 'paco-mat-scratch-bump-val', m.scratchBumpAmount);
+        setRange('paco-mat-scratch-rough', 'paco-mat-scratch-rough-val', m.scratchRoughAmount);
+        setRange('paco-mat-scratch-col', 'paco-mat-scratch-col-val', m.scratchColorAmount);
+        setRange('paco-mat-scratch-cgamma', 'paco-mat-scratch-cgamma-val', m.scratchColorGamma);
+        setRange('paco-mat-smudge-amt', 'paco-mat-smudge-amt-val', m.smudgeAmount);
+        setRange('paco-mat-smudge-scale', 'paco-mat-smudge-scale-val', m.smudgeScale);
+        setRange('paco-mat-smudge-col', 'paco-mat-smudge-col-val', m.smudgeColorAmount);
+        setRange('paco-mat-smudge-gamma', 'paco-mat-smudge-gamma-val', m.smudgeColorGamma);
+        setRange('paco-mat-smudge-rough', 'paco-mat-smudge-rough-val', m.smudgeRoughAmount);
+        setRange('paco-mat-proc-amt', 'paco-mat-proc-amt-val', m.procAmount);
+        setRange('paco-mat-proc-scale', 'paco-mat-proc-scale-val', m.procScale);
+        setRange('paco-mat-proc-gamma', 'paco-mat-proc-gamma-val', m.procGamma);
+        setRange('paco-mat-proc-bump', 'paco-mat-proc-bump-val', m.procBumpAmount);
+        setRange('paco-mat-proc-rough', 'paco-mat-proc-rough-val', m.procRoughAmount);
+        setRange('paco-mat-proc-col', 'paco-mat-proc-col-val', m.procColorAmount);
+        setRange('paco-mat-proc-cgamma', 'paco-mat-proc-cgamma-val', m.procColorGamma);
+    }
+
     private syncPostProcessingUI(fx: PostProcessingSettings): void {
         const setCheck = (id: string, checked: boolean) => {
             const el = document.getElementById(id) as HTMLInputElement | null;
@@ -1379,6 +1619,9 @@ export class PacoConfiguratorApp {
         };
 
         setCheck('paco-fx-gtao', fx.gtaoEnabled);
+        document.querySelectorAll<HTMLButtonElement>('[data-paco-gtao-preset]').forEach((btn) => {
+            btn.classList.toggle('active', btn.dataset.pacoGtaoPreset === fx.gtaoPreset);
+        });
         setCheck('paco-fx-smaa', fx.smaaEnabled);
         setCheck('paco-fx-bloom', fx.bloomEnabled);
         setCheck('paco-fx-grain', fx.grainEnabled);
@@ -1672,6 +1915,7 @@ export class PacoConfiguratorApp {
                 lang === 'en' ? 'PMS code (e.g. 286) or #HEX' : 'PMS nr. (bijv. 286) of #HEX';
         }
         this.syncLightingUI(this.viewport3d.getLightingSettings());
+        this.syncMaterialUI(this.viewport3d.getMaterialSettings());
         this.syncPostProcessingUI(this.viewport3d.getPostProcessingSettings());
 
         // Active print zone buttons & status indicators
@@ -2334,12 +2578,14 @@ export class PacoConfiguratorApp {
         }
 
         if (enabled) {
-            const lightingPopover = document.getElementById('paco-lighting-popover');
-            const lightingToggleBtn = document.getElementById('paco-lighting-toggle');
-            if (lightingPopover) lightingPopover.hidden = true;
-            if (lightingToggleBtn) {
-                lightingToggleBtn.setAttribute('aria-expanded', 'false');
-                lightingToggleBtn.classList.remove('active');
+            for (const key of ['lighting', 'material', 'fx']) {
+                const pop = document.getElementById(`paco-${key}-popover`);
+                const btn = document.getElementById(`paco-${key}-toggle`);
+                if (pop) pop.hidden = true;
+                if (btn) {
+                    btn.setAttribute('aria-expanded', 'false');
+                    btn.classList.remove('active');
+                }
             }
             this.closeSubmissionModal();
             this.closeVectorizeModal();
@@ -2650,8 +2896,8 @@ export class PacoConfiguratorApp {
         }
         this.syncLidAutoPlayButton();
 
-        // Smooth 60+ FPS interpolated slow-motion ping-pong (6.5s per half-cycle + 350ms gentle pause at ends)
-        const halfCycleMs = 6500;
+        // Smooth 60+ FPS interpolated slow-motion ping-pong (70% speed: 9.3s per half-cycle + 350ms gentle pause at ends)
+        const halfCycleMs = 9300;
         const endHoldMs = 350;
 
         const step = (ts: number) => {

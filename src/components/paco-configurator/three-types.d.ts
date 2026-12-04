@@ -209,6 +209,7 @@ declare module 'three/webgpu' {
     }
 
     export const ACESFilmicToneMapping: number;
+    export const PCFShadowMap: number;
     export const PCFSoftShadowMap: number;
     export const RepeatWrapping: number;
     export const ClampToEdgeWrapping: number;

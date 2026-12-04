@@ -497,7 +497,7 @@ function drawBoxZoneVector(
             borderDashArray: [2, 3],
         });
     } else {
-        const substrateHex = isOutside ? product.surfaceHex : product.interiorHex;
+        const substrateHex = product.surfaceHex2d ?? (isOutside ? product.surfaceHex : product.interiorHex);
         const fillRgb = isOpstand
             ? product.isDarkSubstrate
                 ? rgb(0.98, 0.98, 0.985)
@@ -1258,7 +1258,7 @@ async function buildSingleDeliverablePdf(
     const embedZoneArt = async (zoneId: PrintZone): Promise<PDFImage | null> => {
         const z = store.getZoneDesign(zoneId);
         if (!z.enabled || !z.artwork) return null;
-        const substrateHex = zoneId === 'inside_lid' ? product.interiorHex : product.surfaceHex;
+        const substrateHex = product.surfaceHex2d ?? (zoneId === 'inside_lid' ? product.interiorHex : product.surfaceHex);
         const pngBytes = renderArtworkForPdf(
             store,
             zoneId,
