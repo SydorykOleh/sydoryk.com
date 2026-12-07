@@ -49,7 +49,7 @@ const MATERIAL_LAYERS = [
     { tab: 'base1', prefix: 'base', scaleMin: '0.25', scaleMax: '4.0', scaleStep: '0.25', bumpMin: '-1.5', bumpMax: '1.5' },
     { tab: 'imp1', prefix: 'scratch', scaleMin: '0.25', scaleMax: '4.0', scaleStep: '0.25', bumpMin: '-1.5', bumpMax: '1.5' },
     { tab: 'imp2', prefix: 'smudge', scaleMin: '0.25', scaleMax: '4.0', scaleStep: '0.25', bumpMin: '-1.5', bumpMax: '1.5' },
-    { tab: 'proc', prefix: 'proc', scaleMin: '0.05', scaleMax: '4.0', scaleStep: '0.05', bumpMin: '-1.5', bumpMax: '1.5' },
+    { tab: 'proc', prefix: 'proc', scaleMin: '0.01', scaleMax: '4.0', scaleStep: '0.01', bumpMin: '-1.5', bumpMax: '1.5' },
 ] as const;
 ---
 
@@ -860,9 +860,9 @@ const MATERIAL_LAYERS = [
                                 <label class="lighting-slider-row">
                                     <span class="ls-meta">
                                         <span data-i18n-nl="Ontwerp Oppervlak Schaal" data-i18n-en="Design Texture Scale">Design Texture Scale</span>
-                                        <strong id="paco-mat-lid-scale-val">50%</strong>
+                                        <strong id="paco-mat-lid-scale-val">25%</strong>
                                     </span>
-                                    <input type="range" id="paco-mat-lid-scale" min="0" max="1.0" step="0.02" value="0.5" />
+                                    <input type="range" id="paco-mat-lid-scale" min="0" max="1.0" step="0.01" value="0.25" />
                                 </label>
                                 <label class="lighting-slider-row">
                                     <span class="ls-meta">
@@ -3148,9 +3148,9 @@ const MATERIAL_LAYERS = [
     .lid-controls-group {
         display: flex;
         flex-direction: column;
-        align-items: stretch;
+        align-items: flex-start;
         gap: 0.45rem;
-        width: 364px;
+        width: 520px;
         max-width: calc(100% - 1rem);
     }
 
@@ -3206,7 +3206,7 @@ const MATERIAL_LAYERS = [
 
         input[type='range'] {
             flex: 1;
-            min-width: 185px;
+            min-width: 160px;
             height: 6px;
             accent-color: var(--paco-blue);
             cursor: pointer;
@@ -3223,8 +3223,7 @@ const MATERIAL_LAYERS = [
     }
 
     .lid-presets {
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
+        display: inline-flex;
         align-items: center;
         gap: 3px;
         background: rgba(255, 255, 255, 0.94);
@@ -3232,7 +3231,8 @@ const MATERIAL_LAYERS = [
         border: 1px solid var(--paco-border);
         border-radius: var(--paco-r-ctrl);
         padding: 4px;
-        width: 100%;
+        width: auto;
+        max-width: 100%;
         box-sizing: border-box;
         box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
     }
@@ -3244,7 +3244,7 @@ const MATERIAL_LAYERS = [
         color: var(--paco-body);
         font-size: 0.86rem;
         font-weight: 700;
-        padding: 0.38rem 0.65rem;
+        padding: 0.38rem 0.9rem;
         white-space: nowrap;
         text-align: center;
         cursor: pointer;

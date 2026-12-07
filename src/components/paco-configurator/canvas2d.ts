@@ -566,8 +566,8 @@ export class DrukproefCanvas2D {
                 return;
             }
 
-            // Middle mouse button or Alt+click always pans
-            if (ev.button === 1 || ev.altKey) {
+            // Middle mouse button, right-click hold, or Alt+click always pans
+            if (ev.button === 1 || ev.button === 2 || ev.altKey) {
                 ev.preventDefault();
                 this.isPanning = true;
                 this.panStartPointer = pt;
@@ -671,6 +671,9 @@ export class DrukproefCanvas2D {
 
         this.canvas.addEventListener('pointerup', endDrag);
         this.canvas.addEventListener('pointercancel', endDrag);
+        this.canvas.addEventListener('contextmenu', (ev: MouseEvent) => {
+            if (!this.pipMode) ev.preventDefault();
+        });
     }
 
     private isPointInArtwork(worldX: number, worldY: number): boolean {

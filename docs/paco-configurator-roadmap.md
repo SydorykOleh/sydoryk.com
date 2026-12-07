@@ -49,3 +49,17 @@ Single source of truth for runtime/build-time feature flags:
 - [ ] `client_approval_signoff` — Client Sign-Off & Timestamped Approval Log
 - [ ] `auto_crop_safe_margins` — Auto-Crop Artwork to Safe Margins (Checkbox)
 - [ ] `custom_safe_margins` — Adjustable Safe Margin Size Controls
+
+---
+
+## Technical References (Phase 1 / Future Integrations)
+
+### Client-Side Raster-to-Vector (`raster_vectorize`) — `Jeramai/unraster`
+- **Repository:** https://github.com/Jeramai/unraster (live demo: https://unraster.app)
+- **License:** **MIT** (third-party decoders under permissive MIT/BSD/Apache/IJG/libtiff — retain `LICENSE` and `THIRD-PARTY-NOTICES.md` when vendoring).
+- **Pre-built WASM bundle (no Rust/Docker needed to integrate):** Located in `web/src/wasm/` of the repo:
+  - `engine.js` (~10.3 KB)
+  - `engine.d.ts` (~2.2 KB)
+  - `engine_bg.wasm` (~1.19 MB — lazy-load inside a Web Worker **only** when a raster image is uploaded so initial page load stays 0 KB heavier).
+- **Worker API:** `init({ module_or_path })` → `vectorize(bytes, filename, progressCb)` returning `svg`, `pdf`, `eps`, and `dxf` buffers completely client-side (zero server cost, client logos never leave the browser).
+- **Paco Notes:** For 1-color `Foliedruk` / `Diepdruk`, consider an optional background-removal or monochrome threshold pre-pass (or flattening the output SVG to 1 spot color) so die/stempel paths stay clean.
