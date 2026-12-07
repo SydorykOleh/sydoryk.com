@@ -2988,11 +2988,11 @@ export class PacoConfiguratorApp {
                 return;
             }
             const peak = 0.37; // Open Lid preset
-            const openMs = 1800;
-            const holdMs = 550;
-            const closeMs = 1600;
+            const halfCycleMs = 9300; // Same playback speed as ▶ Play button
+            const openMs = peak * halfCycleMs;
+            const holdMs = 600;
+            const closeMs = peak * halfCycleMs;
             const totalMs = openMs + holdMs + closeMs;
-            const easeInOut = (t: number) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
 
             let startTs = 0;
             const step = (ts: number) => {
@@ -3004,11 +3004,11 @@ export class PacoConfiguratorApp {
                 const elapsed = ts - startTs;
                 let progress = 0;
                 if (elapsed < openMs) {
-                    progress = peak * easeInOut(elapsed / openMs);
+                    progress = peak * (elapsed / openMs);
                 } else if (elapsed < openMs + holdMs) {
                     progress = peak;
                 } else if (elapsed < totalMs) {
-                    progress = peak * (1 - easeInOut((elapsed - openMs - holdMs) / closeMs));
+                    progress = peak * (1 - (elapsed - openMs - holdMs) / closeMs);
                 } else {
                     progress = 0;
                 }

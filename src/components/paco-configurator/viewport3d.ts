@@ -3142,16 +3142,19 @@ export class Viewport3D {
     }
 
     resetCamera(): void {
-        const { radius, boxHeight, dist } = this.computeBoundingFrame(1.12);
-        const targetY = boxHeight * 0.52;
+        const { radius, boxHeight, dist } = this.computeBoundingFrame(1.38);
+        const depthM = this.store.product.depthMm * MM_TO_SCENE;
+        // Leave enough headroom & distance so both Closed and Open Lid (37%) fit fully in frame
+        const targetY = boxHeight * 0.72 + depthM * 0.14;
+        const targetZ = -depthM * 0.1;
 
         if (this.controls) {
             this.controls.minDistance = Math.max(0.1, radius * 1.1);
             this.controls.maxDistance = Math.max(1.2, radius * 8.5);
         }
 
-        // Crisp 3/4 product-photography hero angle (azimuth ~34°, elevation ~30°)
-        this.setCameraSpherical(0, targetY, 0, dist, 34, 30);
+        // Crisp 3/4 product-photography hero angle (azimuth ~34°, elevation ~28°)
+        this.setCameraSpherical(0, targetY, targetZ, dist, 34, 28);
         this.requestRender(3);
     }
 
