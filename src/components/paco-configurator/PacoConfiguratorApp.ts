@@ -2988,11 +2988,13 @@ export class PacoConfiguratorApp {
                 return;
             }
             const peak = 0.37; // Open Lid preset
-            const halfCycleMs = 9300; // Same playback speed as ▶ Play button
-            const openMs = peak * halfCycleMs;
-            const holdMs = 600;
-            const closeMs = peak * halfCycleMs;
+            const halfCycleMs = 9300; // Base speed matching ▶ Play button
+            // Cosine ease-in-out (~1.25x duration so mid-swing matches Play speed while gliding smoothly into/out of Open Lid)
+            const openMs = peak * halfCycleMs * 1.25;
+            const holdMs = 650;
+            const closeMs = peak * halfCycleMs * 1.25;
             const totalMs = openMs + holdMs + closeMs;
+            const smoothEase = (u: number) => 0.5 - 0.5 * Math.cos(Math.PI * Math.max(0, Math.min(1, u)));
 
             let startTs = 0;
             const step = (ts: number) => {
@@ -3004,11 +3006,11 @@ export class PacoConfiguratorApp {
                 const elapsed = ts - startTs;
                 let progress = 0;
                 if (elapsed < openMs) {
-                    progress = peak * (elapsed / openMs);
+                    progress = peak * smoothEase(elapsed / openMs);
                 } else if (elapsed < openMs + holdMs) {
                     progress = peak;
                 } else if (elapsed < totalMs) {
-                    progress = peak * (1 - (elapsed - openMs - holdMs) / closeMs);
+                    progress = peak * (1 - smoothEase((elapsed - openMs - holdMs) / closeMs));
                 } else {
                     progress = 0;
                 }
