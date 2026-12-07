@@ -88,6 +88,9 @@ export class PacoConfiguratorApp {
     private lidAutoPlayRaf = 0;
     private lidAutoPlayLastTs = 0;
     private lidAutoPlayHoldMs = 0;
+    private introPeekTimer: number | null = null;
+    private introPeekRaf = 0;
+    private introPeekCancelled = false;
     private disposed = false;
     private outsideClickHandler: ((e: MouseEvent) => void) | null = null;
 
@@ -172,6 +175,7 @@ export class PacoConfiguratorApp {
         this.viewport3d.setControlsEnabled(this.heroView === '3d');
         this.viewport3d.resize();
         this.canvas2d.render();
+        this.scheduleIntroLidPeek();
         if (hasProofHash && !decodedState) {
             const lang = this.store.data.language;
             this.showToast(
@@ -2964,7 +2968,90 @@ export class PacoConfiguratorApp {
         }
     }
 
+    private scheduleIntroLidPeek(): void {
+        if (this.disposed || this.introPeekCancelled || this.heroView !== '3d') return;
+        if (this.store.data.lidOpenProgress > 0.02) return;
+
+        // Cancel immediately on any user interaction with the 3D viewport
+        const container3d = document.getElementById('paco-3d-container');
+        const cancelOnInteract = () => {
+            this.cancelIntroLidPeek();
+            container3d?.removeEventListener('pointerdown', cancelOnInteract);
+            container3d?.removeEventListener('wheel', cancelOnInteract);
+        };
+        container3d?.addEventListener('pointerdown', cancelOnInteract, { passive: true });
+        container3d?.addEventListener('wheel', cancelOnInteract, { passive: true });
+
+        this.introPeekTimer = window.setTimeout(() => {
+            this.introPeekTimer = null;
+            if (this.disposed || this.introPeekCancelled || this.lidAutoPlay || this.heroView !== '3d') {
+                return;
+            }
+            const peak = 0.37; // Open Lid preset
+            const openMs = 1800;
+            const holdMs = 550;
+            const closeMs = 1600;
+            const totalMs = openMs + holdMs + closeMs;
+            const easeInOut = (t: number) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+
+            let startTs = 0;
+            const step = (ts: number) => {
+                if (this.disposed || this.introPeekCancelled || this.lidAutoPlay || this.heroView !== '3d') {
+                    this.introPeekRaf = 0;
+                    return;
+                }
+                if (startTs === 0) startTs = ts;
+                const elapsed = ts - startTs;
+                let progress = 0;
+                if (elapsed < openMs) {
+                    progress = peak * easeInOut(elapsed / openMs);
+                } else if (elapsed < openMs + holdMs) {
+                    progress = peak;
+                } else if (elapsed < totalMs) {
+                    progress = peak * (1 - easeInOut((elapsed - openMs - holdMs) / closeMs));
+                } else {
+                    progress = 0;
+                }
+
+                this.store.data.lidOpenProgress = progress;
+                this.viewport3d.applyLidProgress(progress);
+
+                const pct = progress * 100;
+                const lidSlider = document.getElementById('paco-lid-slider') as HTMLInputElement | null;
+                if (lidSlider) lidSlider.value = pct.toFixed(2);
+                const lidPctEl = document.getElementById('paco-lid-pct');
+                if (lidPctEl) lidPctEl.textContent = `${Math.round(pct)}%`;
+                document.querySelectorAll<HTMLButtonElement>('[data-paco-lid-preset]').forEach((btn) => {
+                    const target = parseFloat(btn.dataset.pacoLidPreset || '0');
+                    btn.classList.toggle('active', Math.abs(progress - target) < 0.02);
+                });
+
+                if (elapsed < totalMs) {
+                    this.introPeekRaf = window.requestAnimationFrame(step);
+                } else {
+                    this.introPeekRaf = 0;
+                    container3d?.removeEventListener('pointerdown', cancelOnInteract);
+                    container3d?.removeEventListener('wheel', cancelOnInteract);
+                }
+            };
+            this.introPeekRaf = window.requestAnimationFrame(step);
+        }, 900);
+    }
+
+    private cancelIntroLidPeek(): void {
+        this.introPeekCancelled = true;
+        if (this.introPeekTimer !== null) {
+            window.clearTimeout(this.introPeekTimer);
+            this.introPeekTimer = null;
+        }
+        if (this.introPeekRaf) {
+            window.cancelAnimationFrame(this.introPeekRaf);
+            this.introPeekRaf = 0;
+        }
+    }
+
     private startLidAutoPlay(): void {
+        this.cancelIntroLidPeek();
         if (this.lidAutoPlay || this.disposed) return;
         this.lidAutoPlay = true;
         this.lidAutoPlayLastTs = 0;
@@ -3026,6 +3113,7 @@ export class PacoConfiguratorApp {
     }
 
     private stopLidAutoPlay(): void {
+        this.cancelIntroLidPeek();
         if (!this.lidAutoPlay && !this.lidAutoPlayRaf) return;
         this.lidAutoPlay = false;
         if (this.lidAutoPlayRaf) {

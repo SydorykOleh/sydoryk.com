@@ -1276,6 +1276,15 @@ export class Viewport3D {
             return this.textureMode;
         }
         this.textureMode = mode;
+        if (mode === 'live' && this.kraftSurface && !this.kraftSurface.loaded) {
+            void this.kraftSurface.loadTextures(() => {
+                if (!this.disposed && this.textureMode === 'live') {
+                    this.applyKraftSurfaceToMaterials(false);
+                    this.scheduleStaggeredHighResSettle(false);
+                }
+            });
+            return this.textureMode;
+        }
         this.applyKraftSurfaceToMaterials(false, true);
         if (mode === 'live') {
             this.scheduleStaggeredHighResSettle(false);
@@ -1287,6 +1296,9 @@ export class Viewport3D {
     async bakeCurrentMaterial(): Promise<boolean> {
         if (!this.kraftSurface) return false;
         const t0 = performance.now();
+        if (!this.kraftSurface.loaded) {
+            await this.kraftSurface.loadTextures();
+        }
         await this.kraftSurface.bakeUniversalLook(
             this.materialSettings,
             this.store.product.isDarkSubstrate
@@ -2155,17 +2167,27 @@ export class Viewport3D {
 
         this.paperBumpTex = createPaperGrainBumpTexture(this.getMaxAnisotropy());
         this.kraftSurface = new KraftSurfaceComposer(this.getMaxAnisotropy());
-        // Fast 256px initial surface so startup renders in <1s; full 2K settles off-thread in Web Worker
-        this.kraftSurface.rebuild(
-            this.materialSettings,
-            getSubstrateRoughness(this.store.product),
-            this.store.product.isDarkSubstrate,
-            false
-        );
-        void this.kraftSurface.loadTextures(() => {
-            if (!this.disposed) {
-                this.applyKraftSurfaceToMaterials(false);
-                this.scheduleStaggeredHighResSettle(false);
+        // Prefer pre-baked universal 2K WebPs for instant 0ms-CPU startup across all substrate colors;
+        // fall back to live Web Worker compositing if baked maps are missing (and lazy-load raw maps if Studio switches to Live).
+        void this.kraftSurface.loadBakedTexturesFromDisk().then((ok) => {
+            if (this.disposed || !this.kraftSurface) return;
+            if (ok) {
+                this.textureMode = 'baked';
+                this.applyKraftSurfaceToMaterials(false, true);
+                this.requestRender(2);
+            } else {
+                this.kraftSurface.rebuild(
+                    this.materialSettings,
+                    getSubstrateRoughness(this.store.product),
+                    this.store.product.isDarkSubstrate,
+                    false
+                );
+                void this.kraftSurface.loadTextures(() => {
+                    if (!this.disposed) {
+                        this.applyKraftSurfaceToMaterials(false);
+                        this.scheduleStaggeredHighResSettle(false);
+                    }
+                });
             }
         });
 
