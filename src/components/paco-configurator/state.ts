@@ -173,10 +173,10 @@ export class ConfiguratorStore {
     constructor() {
         this.data = {
             language: 'en',
-            productRef: '9367',
+            productRef: '9410',
             printZone: 'outside_lid',
             printMethod: 'foliedruk',
-            foilPrimary: 'goudfolie',
+            foilPrimary: 'rosegoudfolie',
             foilSecondary: null,
             zeefdrukPmsPrimary: PMS_SWATCHES[0].code,
             zeefdrukPmsSecondary: null,
@@ -239,10 +239,8 @@ export class ConfiguratorStore {
         }
 
         if (!restored) {
-            const sample = await createSampleArtwork();
-            this.data.zones.outside_lid.enabled = true;
-            this.data.zones.outside_lid.artwork = sample;
-            this.fitDefaultArtwork('outside_lid');
+            await this.applyProofPreset('preset-9410-atelier-rose');
+            return;
         }
         this.syncTopLevelMirrorFromActiveZone();
         this.notify('all');
@@ -685,7 +683,6 @@ export class ConfiguratorStore {
         this.isHydrating = true;
         try {
             this.data.language = 'en';
-            this.data.productRef = '9367';
             this.data.printZone = 'outside_lid';
             this.data.lidOpenProgress = 0;
             this.data.selectedDesign = false;
@@ -694,21 +691,10 @@ export class ConfiguratorStore {
             this.data.showArtworkSize = true;
             this.data.version = 1;
             this.data.proofStyle = 'classic';
-            this.data.zones.inside_lid = createEmptyZoneState();
-
-            const sample = await createSampleArtwork();
-            this.data.zones.outside_lid = {
-                ...createEmptyZoneState(),
-                enabled: true,
-                artwork: sample,
-            };
-            this.fitDefaultArtwork('outside_lid');
-            this.syncTopLevelMirrorFromActiveZone();
         } finally {
             this.isHydrating = false;
         }
-        this.saveToLocalStorage();
-        this.notify('all');
+        await this.applyProofPreset('preset-9410-atelier-rose');
     }
 
     private fitDefaultArtwork(zoneId: PrintZone = this.data.printZone): void {
