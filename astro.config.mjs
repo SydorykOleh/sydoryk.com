@@ -18,11 +18,7 @@ export default defineConfig({
   },
   envPrefix: 'PUBLIC_',
   site: SITE_URL,
-  integrations: [
-    sitemap({
-      filter: (page) => !page.includes('/paco-studio-internal'),
-    }),
-  ],
+  integrations: [sitemap()],
   css: {
     preprocessorOptions: {
       sass: {

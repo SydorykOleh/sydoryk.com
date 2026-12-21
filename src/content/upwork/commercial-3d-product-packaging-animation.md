@@ -55,13 +55,6 @@ Sydoryk Oleh
       <p style="margin: 0; font-size: 0.9rem; color: var(--color-300);">Fabric shaders, cushions, stitching & photorealistic furniture rendering</p>
     </div>
   </a>
-  <a href="/assets/cover/paco_packaging_assembly_540p.webp" target="_blank" style="text-decoration: none; color: inherit; border: 1px solid var(--color-700); border-radius: 8px; overflow: hidden; display: flex; flex-direction: column; background: rgba(255,255,255,0.02); transition: transform 0.2s;">
-    <img src="/assets/cover/paco_packaging_assembly_540p.webp" alt="3D Packaging Assembly & Rotation Animation" style="width: 100%; height: 200px; object-fit: cover; border-bottom: 1px solid var(--color-700);" />
-    <div style="padding: 1rem;">
-      <h4 style="margin: 0 0 0.5rem 0; font-size: 1.1rem; color: var(--color-100);">3D Packaging Assembly & Animation</h4>
-      <p style="margin: 0; font-size: 0.9rem; color: var(--color-300);">Folding dieline box assembly, structural details & 360° product animation</p>
-    </div>
-  </a>
   <a href="/detail/Headphones/" target="_blank" style="text-decoration: none; color: inherit; border: 1px solid var(--color-700); border-radius: 8px; overflow: hidden; display: flex; flex-direction: column; background: rgba(255,255,255,0.02); transition: transform 0.2s;">
     <img src="/assets/cover/headphones_720p.webp" alt="Headphones Product Visualization" style="width: 100%; height: 200px; object-fit: cover; border-bottom: 1px solid var(--color-700);" />
     <div style="padding: 1rem;">

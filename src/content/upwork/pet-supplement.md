@@ -29,14 +29,6 @@ Best regards,
 Sydoryk Oleh  
 3D Visualization / 3D Animation
 
-<div style="margin-top: 2rem; margin-bottom: 2rem;">
-  <p style="margin-bottom: 0.5rem; font-weight: bold; color: var(--color-100);">Recent packaging assembly examples:</p>
-  <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
-    <video src="/assets/upwork/9367_PacoVerpakkingen_anim-assembly_animation-rotationA_v001.mp4" autoplay loop muted playsinline style="flex: 1; min-width: 250px; max-width: 600px; width: 100%; border-radius: 8px; border: 1px solid var(--color-700);"></video>
-    <video src="/assets/upwork/10049_PacoVerpakkingen_anim-assembly_animation-rotationA_v001.mp4" autoplay loop muted playsinline style="flex: 1; min-width: 250px; max-width: 600px; width: 100%; border-radius: 8px; border: 1px solid var(--color-700);"></video>
-  </div>
-</div>
-
 <h3>Relevant Portfolio Examples</h3>
 <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 1.5rem; margin-top: 1.5rem;">
   <a href="/detail/EarPlugs/" target="_blank" style="text-decoration: none; color: inherit; border: 1px solid var(--color-700); border-radius: 8px; overflow: hidden; display: flex; flex-direction: column; background: rgba(255,255,255,0.02); transition: transform 0.2s;">

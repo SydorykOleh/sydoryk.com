@@ -32,12 +32,6 @@ Sydoryk Oleh
 
 ---
 
-### Packaging Assembly & 360 Rotation Example
-
-<div style="margin-top: 1rem; margin-bottom: 2rem;">
-  <video src="/assets/upwork/paco_9367_rotation-assembly.mp4" autoplay loop muted playsinline style="width: 100%; max-width: 480px; border-radius: 8px; border: 1px solid var(--color-700); display: block;"></video>
-</div>
-
 ### Packaging & Finish Visual References
 
 <div style="display: flex; flex-wrap: wrap; gap: 1rem; margin-top: 1rem; margin-bottom: 2rem;">
@@ -46,15 +40,6 @@ Sydoryk Oleh
   </a>
   <a href="/assets/gallery/packaging/KetroPlasticTube150mlBox_Angle_v001.webp" target="_blank">
     <img src="/assets/gallery/packaging/KetroPlasticTube150mlBox_Angle_v001.webp" alt="150ml cosmetic plastic tube and printed carton box render" style="width: 300px; height: auto; border-radius: 8px; display: block;" />
-  </a>
-  <a href="/assets/upwork/paco_10049_collage.webp" target="_blank">
-    <img src="/assets/upwork/paco_10049_collage.webp" alt="Matte black rigid magnetic box closed and open render" style="width: 300px; height: auto; border-radius: 8px; display: block;" />
-  </a>
-  <a href="/assets/upwork/paco_9367_collage.webp" target="_blank">
-    <img src="/assets/upwork/paco_9367_collage.webp" alt="Matte white rigid magnetic box with inner flaps render" style="width: 300px; height: auto; border-radius: 8px; display: block;" />
-  </a>
-  <a href="/assets/upwork/paco_9410_collage.webp" target="_blank">
-    <img src="/assets/upwork/paco_9410_collage.webp" alt="Matte navy rigid packaging box closed and open render" style="width: 300px; height: auto; border-radius: 8px; display: block;" />
   </a>
   <a href="/assets/gallery/packaging/Box-Cross_floating_main_Gold.webp" target="_blank">
     <img src="/assets/gallery/packaging/Box-Cross_floating_main_Gold.webp" alt="Luxury rigid jewelry presentation box hero render" style="width: 300px; height: auto; border-radius: 8px; display: block;" />
