@@ -1,0 +1,5 @@
+creation_rules:
+  - path_regex: \.env\.sops$
+    age: age1hldqm5egr8jhwn0elehhc9wqyaytm98rxxgh8yx8llkslwvk9ersmwe9p3
+  - path_regex: \.sops\.json$
+    age: age1hldqm5egr8jhwn0elehhc9wqyaytm98rxxgh8yx8llkslwvk9ersmwe9p3
