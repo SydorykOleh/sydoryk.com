@@ -14,9 +14,9 @@ date: 2026-12-30
     <span class="p-metric-sub">9 finish variants x 3 locked views</span>
   </div>
   <div class="p-metric">
-    <span class="p-metric-label">Finish Calibration</span>
-    <span class="p-metric-value">Satin + CNC</span>
-    <span class="p-metric-sub">Matched to BLR01 wheel &amp; machined pockets</span>
+    <span class="p-metric-label">Estimated Budget</span>
+    <span class="p-metric-value">$400-$600</span>
+    <span class="p-metric-sub">Est. 8-12 hrs total at $50/hr</span>
   </div>
   <div class="p-metric">
     <span class="p-metric-label">Turnaround</span>
@@ -24,9 +24,9 @@ date: 2026-12-30
     <span class="p-metric-sub">Day 1 lookdev proof before batch render</span>
   </div>
   <div class="p-metric">
-    <span class="p-metric-label">CGI Experience</span>
-    <span class="p-metric-value">9+ Years</span>
-    <span class="p-metric-sub">CAD lookdev, batch variants &amp; Nuke QC</span>
+    <span class="p-metric-label">Finish Calibration</span>
+    <span class="p-metric-value">Satin + CNC</span>
+    <span class="p-metric-sub">Matched to BLR01 wheel &amp; machined pockets</span>
   </div>
 </div>
 
@@ -166,7 +166,7 @@ date: 2026-12-30
   <div class="p-card">
     <div class="p-milestone-head">
       <span class="p-card-num">Step 1 &middot; Day 1</span>
-      <span class="p-price">Lookdev Proof</span>
+      <span class="p-price">~3-4 hrs</span>
     </div>
     <h4>Master Lighting &amp; SEL v1/v2/v3</h4>
     <ul>
@@ -178,7 +178,7 @@ date: 2026-12-30
   <div class="p-card">
     <div class="p-milestone-head">
       <span class="p-card-num">Step 2 &middot; Days 2-3</span>
-      <span class="p-price">Full Batch</span>
+      <span class="p-price">~3-5 hrs</span>
     </div>
     <h4>All 27 Locked Variations</h4>
     <ul>
@@ -190,7 +190,7 @@ date: 2026-12-30
   <div class="p-card">
     <div class="p-milestone-head">
       <span class="p-card-num">Step 3 &middot; Day 3-4</span>
-      <span class="p-price">QC &amp; Handoff</span>
+      <span class="p-price">~2-3 hrs</span>
     </div>
     <h4>Nuke Polish &amp; Organized Files</h4>
     <ul>
