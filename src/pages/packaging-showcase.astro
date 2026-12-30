@@ -1,0 +1,333 @@
+---
+const title = "Interactive 3D Packaging Showcase | Sydoryk Oleh";
+const description = "Real-time 3D rigid magnetic box showcase with gold foil stamping, blind debossing, physically based kraft paper shader, and full fold/unfold animation.";
+---
+
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="robots" content="noindex, nofollow" />
+		<title>{title}</title>
+		<meta name="description" content={description} />
+	</head>
+	<body>
+		<main class="showcase-root">
+			<div id="packaging-3d-canvas" class="showcase-canvas" aria-label="Interactive 3D packaging viewer"></div>
+
+			<div id="showcase-loader" class="showcase-loader" role="status" aria-live="polite">
+				<div class="showcase-spinner"></div>
+				<span>Loading 3D Packaging...</span>
+			</div>
+
+			<div class="showcase-hint" id="showcase-hint">Drag to orbit · Scroll to zoom</div>
+
+			<div class="showcase-controls" role="toolbar" aria-label="Packaging animation controls">
+				<button id="showcase-play-btn" class="sc-btn sc-btn-primary" type="button" aria-pressed="false">
+					<span class="play-icon" aria-hidden="true">▶</span>
+					<span class="play-label">Play</span>
+				</button>
+
+				<div class="sc-divider" aria-hidden="true"></div>
+
+				<div class="sc-presets" role="group" aria-label="Fold positions">
+					<button class="sc-pill is-active" type="button" data-lid-preset="0">Closed</button>
+					<button class="sc-pill" type="button" data-lid-preset="0.37">Open</button>
+					<button class="sc-pill" type="button" data-lid-preset="1">Flat</button>
+				</div>
+
+				<div class="sc-slider-wrap">
+					<input
+						id="showcase-slider"
+						class="sc-slider"
+						type="range"
+						min="0"
+						max="100"
+						step="0.5"
+						value="0"
+						aria-label="Fold progress"
+					/>
+					<span id="showcase-pct" class="sc-pct">0%</span>
+				</div>
+
+				<button id="showcase-reset-btn" class="sc-btn sc-btn-ghost" type="button" title="Reset camera view">
+					Reset
+				</button>
+			</div>
+		</main>
+
+		<script>
+			import { mountPackagingShowcase } from "../components/packaging-showcase/mount-showcase";
+
+			const params = new URLSearchParams(window.location.search);
+			if (params.get("embed") === "1") {
+				document.body.classList.add("is-embed");
+			}
+
+			const hint = document.getElementById("showcase-hint");
+			const hideHint = () => hint?.classList.add("is-hidden");
+			window.addEventListener("pointerdown", hideHint, { once: true, passive: true });
+			window.addEventListener("wheel", hideHint, { once: true, passive: true });
+
+			void mountPackagingShowcase();
+		</script>
+
+		<style is:global>
+			* {
+				box-sizing: border-box;
+			}
+
+			html,
+			body {
+				margin: 0;
+				padding: 0;
+				width: 100%;
+				height: 100%;
+				overflow: hidden;
+				background: #e4e6ea;
+				font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+				-webkit-font-smoothing: antialiased;
+			}
+
+			.showcase-root {
+				position: relative;
+				width: 100vw;
+				height: 100vh;
+				overflow: hidden;
+				user-select: none;
+			}
+
+			.showcase-canvas {
+				width: 100%;
+				height: 100%;
+				cursor: grab;
+			}
+
+			.showcase-canvas:active {
+				cursor: grabbing;
+			}
+
+			.showcase-canvas canvas {
+				display: block;
+				width: 100% !important;
+				height: 100% !important;
+				outline: none;
+			}
+
+			.showcase-loader {
+				position: absolute;
+				inset: 0;
+				display: flex;
+				flex-direction: column;
+				align-items: center;
+				justify-content: center;
+				gap: 12px;
+				background: #e4e6ea;
+				color: #3a3f47;
+				font-size: 13px;
+				font-weight: 500;
+				letter-spacing: 0.02em;
+				z-index: 20;
+				transition: opacity 0.35s ease, visibility 0.35s ease;
+			}
+
+			.showcase-loader.is-hidden {
+				opacity: 0;
+				visibility: hidden;
+				pointer-events: none;
+			}
+
+			.showcase-spinner {
+				width: 28px;
+				height: 28px;
+				border-radius: 999px;
+				border: 2.5px solid rgba(22, 26, 32, 0.14);
+				border-top-color: #1c2026;
+				animation: sc-spin 0.8s linear infinite;
+			}
+
+			@keyframes sc-spin {
+				to {
+					transform: rotate(360deg);
+				}
+			}
+
+			.showcase-hint {
+				position: absolute;
+				top: 16px;
+				left: 50%;
+				transform: translateX(-50%);
+				padding: 6px 14px;
+				border-radius: 999px;
+				background: rgba(255, 255, 255, 0.72);
+				backdrop-filter: blur(10px);
+				-webkit-backdrop-filter: blur(10px);
+				border: 1px solid rgba(20, 24, 31, 0.08);
+				color: #3f4652;
+				font-size: 12px;
+				font-weight: 500;
+				letter-spacing: 0.01em;
+				pointer-events: none;
+				z-index: 10;
+				transition: opacity 0.35s ease;
+			}
+
+			.showcase-hint.is-hidden {
+				opacity: 0;
+			}
+
+			.showcase-controls {
+				position: absolute;
+				left: 50%;
+				bottom: 22px;
+				transform: translateX(-50%);
+				display: flex;
+				align-items: center;
+				gap: 10px;
+				padding: 8px 12px;
+				border-radius: 999px;
+				background: rgba(255, 255, 255, 0.82);
+				backdrop-filter: blur(14px);
+				-webkit-backdrop-filter: blur(14px);
+				border: 1px solid rgba(18, 22, 28, 0.1);
+				box-shadow: 0 10px 30px rgba(15, 23, 42, 0.1);
+				z-index: 10;
+				max-width: calc(100vw - 24px);
+			}
+
+			body.is-embed .showcase-controls {
+				bottom: 14px;
+				padding: 6px 10px;
+				gap: 8px;
+			}
+
+			.sc-btn {
+				display: inline-flex;
+				align-items: center;
+				gap: 6px;
+				height: 32px;
+				padding: 0 13px;
+				border-radius: 999px;
+				border: none;
+				font-size: 12.5px;
+				font-weight: 600;
+				cursor: pointer;
+				transition: background 0.15s ease, color 0.15s ease, transform 0.1s ease;
+				white-space: nowrap;
+			}
+
+			.sc-btn:active {
+				transform: scale(0.97);
+			}
+
+			.sc-btn-primary {
+				background: #181c22;
+				color: #ffffff;
+			}
+
+			.sc-btn-primary:hover {
+				background: #2b313b;
+			}
+
+			.sc-btn-primary.is-playing {
+				background: #9e741e;
+				color: #ffffff;
+			}
+
+			.play-icon {
+				font-size: 10px;
+				line-height: 1;
+			}
+
+			.sc-btn-ghost {
+				background: transparent;
+				color: #4b5563;
+				padding: 0 10px;
+			}
+
+			.sc-btn-ghost:hover {
+				background: rgba(17, 24, 39, 0.06);
+				color: #111827;
+			}
+
+			.sc-divider {
+				width: 1px;
+				height: 18px;
+				background: rgba(18, 22, 28, 0.12);
+				flex-shrink: 0;
+			}
+
+			.sc-presets {
+				display: inline-flex;
+				align-items: center;
+				gap: 2px;
+				padding: 2px;
+				border-radius: 999px;
+				background: rgba(18, 22, 28, 0.06);
+			}
+
+			.sc-pill {
+				height: 28px;
+				padding: 0 11px;
+				border: none;
+				border-radius: 999px;
+				background: transparent;
+				color: #4b5563;
+				font-size: 12px;
+				font-weight: 600;
+				cursor: pointer;
+				transition: background 0.15s ease, color 0.15s ease;
+				white-space: nowrap;
+			}
+
+			.sc-pill:hover {
+				color: #111827;
+			}
+
+			.sc-pill.is-active {
+				background: #ffffff;
+				color: #111827;
+				box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
+			}
+
+			.sc-slider-wrap {
+				display: flex;
+				align-items: center;
+				gap: 8px;
+				padding: 0 2px;
+			}
+
+			.sc-slider {
+				width: 108px;
+				accent-color: #181c22;
+				cursor: pointer;
+			}
+
+			.sc-pct {
+				min-width: 32px;
+				text-align: right;
+				font-size: 11.5px;
+				font-weight: 600;
+				font-variant-numeric: tabular-nums;
+				color: #4b5563;
+			}
+
+			@media (max-width: 640px) {
+				.sc-slider-wrap,
+				.sc-divider {
+					display: none;
+				}
+				.showcase-controls {
+					gap: 6px;
+					padding: 6px 8px;
+				}
+				.sc-btn,
+				.sc-pill {
+					font-size: 11.5px;
+					padding: 0 10px;
+				}
+			}
+		</style>
+	</body>
+</html>
