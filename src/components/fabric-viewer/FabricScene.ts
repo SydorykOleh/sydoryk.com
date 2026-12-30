@@ -22,8 +22,8 @@ export class FabricScene {
     animationFrameId: number = 0;
 
     defaultCamera = {
-        pos: new THREE.Vector3(0.000, 1.05, 5.25),
-        target: new THREE.Vector3(0.000, -0.08, 0.000)
+        pos: new THREE.Vector3(0.000, 1.02, 4.68),
+        target: new THREE.Vector3(0.000, -0.02, 0.000)
     };
 
     constructor(container: HTMLElement, state: FabricState) {
@@ -53,7 +53,7 @@ export class FabricScene {
         const initAspect = container.clientWidth && container.clientHeight
             ? container.clientWidth / container.clientHeight
             : 1;
-        this.camera = new THREE.PerspectiveCamera(18, initAspect, 0.1, 100);
+        this.camera = new THREE.PerspectiveCamera(15, initAspect, 0.1, 100);
         this.camera.updateProjectionMatrix();
         
         this.controls = new OrbitControls(this.camera, this.renderer.domElement);
