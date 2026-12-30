@@ -207,6 +207,14 @@ date: 2026-12-30
 </div>
 
 <div class="p-portfolio-grid">
+  <a class="p-portfolio-card" href="/detail/Sofas/" target="_blank">
+    <img src="/assets/gallery/furniture/sofas_mozaic.webp" alt="7,000+ Variant Locked-Camera 3D Batch Pipeline" />
+    <div class="p-portfolio-body">
+      <span class="p-badge">3D Batch Pipeline &middot; 7,000+ Variants</span>
+      <h4>High-Volume Multi-Variant Pipeline</h4>
+      <p>Automated locked-camera batch rendering keeping lighting, framing, and materials consistent across thousands of SKU variations.</p>
+    </div>
+  </a>
   <a class="p-portfolio-card" href="/detail/IndustrialEquipment/" target="_blank">
     <img src="/assets/cover/IndustrialEquipment.webp" alt="Industrial CAD Equipment Renders" />
     <div class="p-portfolio-body">
