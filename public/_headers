@@ -1,0 +1,17 @@
+/packaging-showcase
+  X-Robots-Tag: noindex, nofollow, noarchive
+
+/packaging-showcase/*
+  X-Robots-Tag: noindex, nofollow, noarchive
+
+/demos/packaging/*
+  X-Robots-Tag: noindex, nofollow, noarchive
+
+/upwork/*
+  X-Robots-Tag: noindex, nofollow, noarchive
+
+/fabric-configurator
+  X-Robots-Tag: noindex, nofollow, noarchive
+
+/fabric-configurator/*
+  X-Robots-Tag: noindex, nofollow, noarchive

@@ -18,7 +18,24 @@ export default defineConfig({
   },
   envPrefix: 'PUBLIC_',
   site: SITE_URL,
-  integrations: [sitemap()],
+  integrations: [
+    sitemap({
+      filter: (page) => {
+        const lower = page.toLowerCase();
+        return !(
+          lower.includes('/upwork/') ||
+          lower.includes('/packaging-showcase') ||
+          lower.includes('/fabric-configurator') ||
+          lower.includes('/coverletter_') ||
+          lower.includes('/detail/fans') ||
+          lower.includes('/embed/') ||
+          lower.includes('/product_packaging_designer_upwork') ||
+          lower.includes('/upwork_solidworks_rendering') ||
+          lower.includes('/technical_implementation_specialist_neuroforecast')
+        );
+      },
+    }),
+  ],
   css: {
     preprocessorOptions: {
       sass: {

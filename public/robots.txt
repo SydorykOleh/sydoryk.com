@@ -4,41 +4,57 @@
 User-agent: *
 Allow: /
 Disallow: /fabric-configurator/
+Disallow: /packaging-showcase/
+Disallow: /demos/packaging/
 Disallow: /upwork/
 
 User-agent: Googlebot
 Allow: /
 Disallow: /fabric-configurator/
+Disallow: /packaging-showcase/
+Disallow: /demos/packaging/
 Disallow: /upwork/
 
 User-agent: OAI-SearchBot
 Allow: /
 Disallow: /fabric-configurator/
+Disallow: /packaging-showcase/
+Disallow: /demos/packaging/
 Disallow: /upwork/
 
 User-agent: ChatGPT-User
 Allow: /
 Disallow: /fabric-configurator/
+Disallow: /packaging-showcase/
+Disallow: /demos/packaging/
 Disallow: /upwork/
 
 User-agent: Claude-User
 Allow: /
 Disallow: /fabric-configurator/
+Disallow: /packaging-showcase/
+Disallow: /demos/packaging/
 Disallow: /upwork/
 
 User-agent: Claude-SearchBot
 Allow: /
 Disallow: /fabric-configurator/
+Disallow: /packaging-showcase/
+Disallow: /demos/packaging/
 Disallow: /upwork/
 
 User-agent: PerplexityBot
 Allow: /
 Disallow: /fabric-configurator/
+Disallow: /packaging-showcase/
+Disallow: /demos/packaging/
 Disallow: /upwork/
 
 User-agent: Perplexity-User
 Allow: /
 Disallow: /fabric-configurator/
+Disallow: /packaging-showcase/
+Disallow: /demos/packaging/
 Disallow: /upwork/
 
 Sitemap: https://sydoryk.com/sitemap-index.xml

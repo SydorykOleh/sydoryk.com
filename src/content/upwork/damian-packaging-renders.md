@@ -44,7 +44,7 @@ date: 2026-12-30
   ></iframe>
 </div>
 <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; margin-top: 0.75rem; font-size: 0.88rem; color: var(--color-300);">
-  <span>White kraft paperboard, metallic gold foil stamping (outer lid), blind debossing (inner lid), and full fold animation. Drag to orbit or click Play.</span>
+  <span>Matte black kraft paperboard, metallic gold foil stamping (outer lid), blind debossing (inner lid), and full fold animation. Drag to orbit or click Play.</span>
   <a href="/packaging-showcase/" target="_blank" style="font-weight: 600; white-space: nowrap;">Open Fullscreen 3D Viewer &rarr;</a>
 </div>
 
