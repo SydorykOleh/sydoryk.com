@@ -36,7 +36,7 @@ date: 2026-12-30
 </div>
 
 <a class="p-demo-banner" href="/detail/FabricConfigurator/" target="_blank">
-  <img src="/assets/configurator/renders/BOS-04_angle1.jpeg" alt="Live Real-Time 3D Fabric Configurator" />
+  <img src="/assets/configurator/renders/BOS-04_angle1.jpeg" alt="Live Real-Time 3D Fabric Configurator" style="object-fit: contain; background: #d7d7d7;" />
   <div class="p-demo-body">
     <span class="p-badge p-badge--live">Real-Time 3D &middot; Three.js WebGL2</span>
     <h4>Live 3D Swatch &amp; Material Configurator</h4>
@@ -58,20 +58,29 @@ date: 2026-12-30
   <a href="/assets/gallery/furniture/ChairMona_leather_v001_Angle_4k.webp" target="_blank">
     <img src="/assets/gallery/furniture/ChairMona_leather_v001_Angle_4k.webp" alt="4K leather seating angle render" />
   </a>
-  <a href="/assets/gallery/industrial/MEV2601-006_system_sideB.webp" target="_blank">
-    <img src="/assets/gallery/industrial/MEV2601-006_system_sideB.webp" alt="CAD-to-3D studio product render on white background" />
-  </a>
-  <a href="/assets/gallery/industrial/dispenser_main_gray.webp" target="_blank">
-    <img src="/assets/gallery/industrial/dispenser_main_gray.webp" alt="Powder-coated steel and hard goods e-commerce render on white" />
-  </a>
-  <a href="/assets/gallery/industrial/001-CustomHydraulicRollboxAssembly_v003_angle4_4k.webp" target="_blank">
-    <img src="/assets/gallery/industrial/001-CustomHydraulicRollboxAssembly_v003_angle4_4k.webp" alt="Mechanical CAD assembly render with metallic and machined finishes" />
+  <a href="/assets/gallery/furniture/SofaLara_nabuck_v002_Angle_4k.webp" target="_blank">
+    <img src="/assets/gallery/furniture/SofaLara_nabuck_v002_Angle_4k.webp" alt="4K commercial seating three-quarter hero render" />
   </a>
   <a href="/assets/gallery/industrial/mic_static_back_multiColor.webp" target="_blank">
     <img src="/assets/gallery/industrial/mic_static_back_multiColor.webp" alt="Multi-colorway hard goods batch generated from one master 3D model" />
   </a>
-  <a href="/assets/gallery/furniture/SofaLara_nabuck_v002_Angle_4k.webp" target="_blank">
-    <img src="/assets/gallery/furniture/SofaLara_nabuck_v002_Angle_4k.webp" alt="4K commercial seating three-quarter hero render" />
+  <a href="/assets/gallery/industrial/001-CustomHydraulicRollboxAssembly_v003_angle4_4k.webp" target="_blank">
+    <img src="/assets/gallery/industrial/001-CustomHydraulicRollboxAssembly_v003_angle4_4k.webp" alt="CAD-to-3D hydraulic rollbox assembly studio render" />
+  </a>
+  <a href="/assets/gallery/industrial/005-SideSeamGluer_v003_angle4_4k.webp" target="_blank">
+    <img src="/assets/gallery/industrial/005-SideSeamGluer_v003_angle4_4k.webp" alt="CAD-to-3D steel and anodized metal industrial equipment render" />
+  </a>
+  <a href="/assets/gallery/industrial/005-SideSeamGluer_v003_angle1_4k_wire.webp" target="_blank">
+    <img src="/assets/gallery/industrial/005-SideSeamGluer_v003_angle1_4k_wire.webp" alt="STEP CAD wireframe blueprint technical render" />
+  </a>
+  <a href="/assets/gallery/industrial/010-SpiralConveyorElevator_v003_angle1_4k.webp" target="_blank">
+    <img src="/assets/gallery/industrial/010-SpiralConveyorElevator_v003_angle1_4k.webp" alt="CAD-to-3D modular stainless assembly studio render" />
+  </a>
+  <a href="/assets/gallery/industrial/013-ReverseEngineeringRebuildingMachines_v002_angle4_4k.webp" target="_blank">
+    <img src="/assets/gallery/industrial/013-ReverseEngineeringRebuildingMachines_v002_angle4_4k.webp" alt="STEP CAD equipment assembly with physically accurate metal PBR shaders" />
+  </a>
+  <a href="/assets/gallery/industrial/016-SheetingAssemblyProcessLine_v004_angle2_4k.webp" target="_blank">
+    <img src="/assets/gallery/industrial/016-SheetingAssemblyProcessLine_v004_angle2_4k.webp" alt="Multi-unit industrial CAD system studio render" />
   </a>
 </div>
 

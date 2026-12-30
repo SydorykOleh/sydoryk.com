@@ -44,7 +44,7 @@ date: 2026-12-30
   ></iframe>
 </div>
 <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; margin-top: 0.75rem; font-size: 0.88rem; color: var(--color-300);">
-  <span>Matte black kraft paperboard, metallic gold foil stamping (outer lid), blind debossing (inner lid), and full fold animation. Drag to orbit or click Play.</span>
+  <span>Charcoal kraft paperboard, metallic gold foil stamping (outer lid), blind debossing (inner lid), and full fold animation. Drag to orbit or click Play.</span>
   <a href="/packaging-showcase/" target="_blank" style="font-weight: 600; white-space: nowrap;">Open Fullscreen 3D Viewer &rarr;</a>
 </div>
 
@@ -54,9 +54,6 @@ date: 2026-12-30
 </div>
 
 <div class="p-gallery">
-  <a href="/assets/gallery/packaging/EmberWellnes_BodySculpting_packaging_sun_v010_neutral.webp" target="_blank">
-    <img src="/assets/gallery/packaging/EmberWellnes_BodySculpting_packaging_sun_v010_neutral.webp" alt="Wellness packaging carton and product sunlit composition render" />
-  </a>
   <a href="/assets/gallery/packaging/EmberWellnes_BodySculpting_products_sun_v010_neutral.webp" target="_blank">
     <img src="/assets/gallery/packaging/EmberWellnes_BodySculpting_products_sun_v010_neutral.webp" alt="Wellness bottle and jar sunlit lifestyle render" />
   </a>
@@ -134,7 +131,7 @@ date: 2026-12-30
     </div>
   </a>
   <a class="p-portfolio-card" href="/detail/FabricConfigurator/" target="_blank">
-    <img src="/assets/configurator/renders/BOS-04_angle1.jpeg" alt="Real-Time 3D Fabric Configurator" />
+    <img src="/assets/configurator/renders/BOS-04_angle1.jpeg" alt="Real-Time 3D Fabric Configurator" style="object-fit: contain; background: #d7d7d7;" />
     <div class="p-portfolio-body">
       <span class="p-badge p-badge--live">Real-Time 3D &middot; Three.js WebGL2</span>
       <h4>Interactive 3D Product Viewer</h4>

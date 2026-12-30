@@ -88,16 +88,16 @@ export interface ShowcaseStore {
 }
 
 export const SHOWCASE_PRODUCT: MagneticBoxProduct = {
-    ref: 'black-kraft-180',
-    name: 'Rigid Magnetic Box — Matte Black Kraft (180 × 180 × 80 mm)',
+    ref: 'charcoal-kraft-180',
+    name: 'Rigid Magnetic Box — Charcoal Kraft (180 × 180 × 80 mm)',
     widthMm: 180,
     depthMm: 180,
     heightMm: 80,
     flapDropMm: 46,
     boardThicknessMm: 2.8,
-    surfaceHex: '#1A1817',
-    interiorHex: '#22201F',
-    edgeHex: '#0D0C0C',
+    surfaceHex: '#333230',
+    interiorHex: '#3B3A38',
+    edgeHex: '#232220',
     isDarkSubstrate: true,
     glbPath: '/demos/packaging/box-white-kraft.glb',
 };
