@@ -18,26 +18,38 @@ A 7-minute immersive CGI animated film produced for the Cinesplash 5D theater at
 
 ### FX Examples
 
-<video width="100%" autoplay loop muted> <source src="/assets/projects/SunnyBunny/Bunny_particles_720p_web.mp4"> </video>
+<video width="100%" autoplay loop muted playsinline aria-label="Unreal Engine 5 Niagara particle FX sequence from Sunny Bunny 270-degree 5D theater film">
+  <source src="/assets/projects/SunnyBunny/Bunny_particles_720p_web.mp4" type="video/mp4">
+  Real-time Unreal Engine 5 Niagara particle FX sequence developed for Sunny Bunny 5D theater attraction.
+</video>
 
-<video width="100%" autoplay loop muted> <source src="/assets/projects/SunnyBunny/Bunny_transition1_720p_web.mp4"> </video>
+<video width="100%" autoplay loop muted playsinline aria-label="Procedural Unreal Engine 5 Niagara scene transition 1 between storybook environments">
+  <source src="/assets/projects/SunnyBunny/Bunny_transition1_720p_web.mp4" type="video/mp4">
+  Stylized Unreal Engine 5 Niagara FX scene transition 1 between storybook environments.
+</video>
 
-<video width="100%" autoplay loop muted> <source src="/assets/projects/SunnyBunny/Bunny_transition2_720p_web.mp4"> </video>
+<video width="100%" autoplay loop muted playsinline aria-label="Procedural Unreal Engine 5 Niagara scene transition 2 for 270-degree multi-projection">
+  <source src="/assets/projects/SunnyBunny/Bunny_transition2_720p_web.mp4" type="video/mp4">
+  Stylized Unreal Engine 5 Niagara FX scene transition 2 rendered for 270-degree projection.
+</video>
 
-<video width="100%" autoplay loop muted> <source src="/assets/projects/SunnyBunny/Bunny_transition3_720p_web.mp4"> </video>
+<video width="100%" autoplay loop muted playsinline aria-label="Procedural Unreal Engine 5 Niagara scene transition 3 with custom toon-shader lookdev">
+  <source src="/assets/projects/SunnyBunny/Bunny_transition3_720p_web.mp4" type="video/mp4">
+  Stylized Unreal Engine 5 Niagara FX scene transition 3 with custom toon-shader lookdev.
+</video>
 
 ### Movie Stills
 
-![Screenshot 1](../../assets/projects/SunnyBunny/SunnyBunny-01.webp)
-![Screenshot 2](../../assets/projects/SunnyBunny/SunnyBunny-02.webp)
-![Screenshot 3](../../assets/projects/SunnyBunny/SunnyBunny-03.webp)
-![Screenshot 4](../../assets/projects/SunnyBunny/SunnyBunny-04.webp)
-![Screenshot 5](../../assets/projects/SunnyBunny/SunnyBunny-05.webp)
-![Screenshot 6](../../assets/projects/SunnyBunny/SunnyBunny-06.webp)
-![Screenshot 7](../../assets/projects/SunnyBunny/SunnyBunny-07.webp)
-![Screenshot 8](../../assets/projects/SunnyBunny/SunnyBunny-08.webp)
-![Screenshot 9](../../assets/projects/SunnyBunny/SunnyBunny-09.webp)
-![Screenshot 10](../../assets/projects/SunnyBunny/SunnyBunny-10.webp)
-![Screenshot 11](../../assets/projects/SunnyBunny/SunnyBunny-11.webp)
-![Screenshot 12](../../assets/projects/SunnyBunny/SunnyBunny-12.webp)
-![Screenshot 13](../../assets/projects/SunnyBunny/SunnyBunny-13.webp)
+![Sunny Bunny 5D theater CGI film still 01 showcasing Unreal Engine real-time lighting and toon shading](../../assets/projects/SunnyBunny/SunnyBunny-01.webp)
+![Sunny Bunny CGI film still 02 featuring stylized storybook environment lighting](../../assets/projects/SunnyBunny/SunnyBunny-02.webp)
+![Sunny Bunny CGI film still 03 composited in Nuke for 270-degree multi-projection](../../assets/projects/SunnyBunny/SunnyBunny-03.webp)
+![Sunny Bunny CGI film still 04 highlighting character lighting and custom master materials](../../assets/projects/SunnyBunny/SunnyBunny-04.webp)
+![Sunny Bunny CGI film still 05 from Cinesplash 5D theater attraction at Sonnentherme](../../assets/projects/SunnyBunny/SunnyBunny-05.webp)
+![Sunny Bunny CGI film still 06 featuring volumetric lighting and atmospheric depth](../../assets/projects/SunnyBunny/SunnyBunny-06.webp)
+![Sunny Bunny CGI film still 07 showcasing stylized environment look development](../../assets/projects/SunnyBunny/SunnyBunny-07.webp)
+![Sunny Bunny CGI film still 08 rendered in Unreal Engine 5 for 270-degree curved screen](../../assets/projects/SunnyBunny/SunnyBunny-08.webp)
+![Sunny Bunny CGI film still 09 with dynamic color grading and Nuke multi-pass compositing](../../assets/projects/SunnyBunny/SunnyBunny-09.webp)
+![Sunny Bunny CGI film still 10 highlighting stylized water and lighting reflections](../../assets/projects/SunnyBunny/SunnyBunny-10.webp)
+![Sunny Bunny CGI film still 11 showcasing character shading and rim lighting](../../assets/projects/SunnyBunny/SunnyBunny-11.webp)
+![Sunny Bunny CGI film still 12 from storybook adventure sequence](../../assets/projects/SunnyBunny/SunnyBunny-12.webp)
+![Sunny Bunny CGI film still 13 finale sequence lighting and compositing](../../assets/projects/SunnyBunny/SunnyBunny-13.webp)

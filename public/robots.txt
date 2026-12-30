@@ -1,0 +1,44 @@
+# Robots policy for sydoryk.com
+# Machine-readable portfolio summary for AI agents: https://sydoryk.com/llms.txt
+
+User-agent: *
+Allow: /
+Disallow: /fabric-configurator/
+Disallow: /upwork/
+
+User-agent: Googlebot
+Allow: /
+Disallow: /fabric-configurator/
+Disallow: /upwork/
+
+User-agent: OAI-SearchBot
+Allow: /
+Disallow: /fabric-configurator/
+Disallow: /upwork/
+
+User-agent: ChatGPT-User
+Allow: /
+Disallow: /fabric-configurator/
+Disallow: /upwork/
+
+User-agent: Claude-User
+Allow: /
+Disallow: /fabric-configurator/
+Disallow: /upwork/
+
+User-agent: Claude-SearchBot
+Allow: /
+Disallow: /fabric-configurator/
+Disallow: /upwork/
+
+User-agent: PerplexityBot
+Allow: /
+Disallow: /fabric-configurator/
+Disallow: /upwork/
+
+User-agent: Perplexity-User
+Allow: /
+Disallow: /fabric-configurator/
+Disallow: /upwork/
+
+Sitemap: https://sydoryk.com/sitemap-index.xml

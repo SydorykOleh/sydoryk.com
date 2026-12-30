@@ -12,8 +12,57 @@ interface Props {
 	description?: string | undefined;
 	keywords?: string | undefined;
 	noindex?: boolean | undefined;
+	jsonLd?: Record<string, any> | Record<string, any>[] | undefined;
 }
-const { title, description, keywords, noindex = false } = Astro.props;
+const { title, description, keywords, noindex = false, jsonLd } = Astro.props;
+
+const siteUrl = (Astro.site?.toString() || 'https://sydoryk.com').replace(/\/+$/, '');
+const pathname = Astro.url?.pathname || '/';
+const isRestrictedRoute =
+	noindex ||
+	pathname.startsWith('/upwork') ||
+	pathname.startsWith('/fabric-configurator') ||
+	pathname.toLowerCase().startsWith('/detail/fans');
+
+const personSchema = {
+	'@type': 'Person',
+	'@id': `${siteUrl}/#person`,
+	name: 'Oleh Sydoryk',
+	alternateName: 'Sydoryk Oleh',
+	url: `${siteUrl}/`,
+	image: `${siteUrl}/assets/author.webp`,
+	jobTitle: 'CG Supervisor, 3D Lookdev/Lighting Artist & WebGL Configurator Specialist',
+	description:
+		'Independent 3D Artist, CG Supervisor, and Technical Artist with 9+ years of experience in Houdini Solaris, Unreal Engine 5, Nuke compositing, photorealistic product visualization, and real-time Three.js WebGL2 3D product configurators.',
+	address: {
+		'@type': 'PostalAddress',
+		addressCountry: 'PL',
+	},
+	sameAs: [
+		'https://www.upwork.com/freelancers/sydoryk',
+		'https://github.com/SydorykOleh',
+	],
+	knowsAbout: [
+		'3D Web Configurators',
+		'Three.js',
+		'WebGL2',
+		'Houdini Solaris',
+		'Vellum Cloth Simulation',
+		'Unreal Engine 5',
+		'Nuke Compositing',
+		'Photorealistic Product Visualization',
+		'CAD to 3D Conversion',
+		'Look Development and Lighting',
+	],
+};
+
+const extraSchemas = Array.isArray(jsonLd) ? jsonLd : jsonLd ? [jsonLd] : [];
+const structuredData = !isRestrictedRoute
+	? {
+			'@context': 'https://schema.org',
+			'@graph': [personSchema, ...extraSchemas],
+		}
+	: null;
 ---
 
 <meta charset="UTF-8" />
@@ -22,6 +71,9 @@ const { title, description, keywords, noindex = false } = Astro.props;
 <meta name="keywords" content={keywords} />
 <link rel="sitemap" href="/sitemap-index.xml" />
 <link rel="alternate" type="application/rss+xml" title={title} href={new URL("rss.xml", Astro.site)} />
+{structuredData && (
+	<script type="application/ld+json" set:html={JSON.stringify(structuredData)} />
+)}
 
 <meta http-equiv="X-UA-Compatible" content="IE=Edge,chrome=1">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">

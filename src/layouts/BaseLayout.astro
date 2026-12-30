@@ -10,6 +10,7 @@ interface Props {
 	noindex?: boolean | undefined;
 	hideNav?: boolean | undefined;
 	hideFooter?: boolean | undefined;
+	jsonLd?: Record<string, any> | Record<string, any>[] | undefined;
 }
 const {
 	title,
@@ -18,11 +19,12 @@ const {
 	noindex = false,
 	hideNav = false,
 	hideFooter = false,
+	jsonLd,
 } = Astro.props;
 ---
 <html lang="en" class="theme-dark">	
 	<head>
-		<MainHead title={title} description={description} keywords={keywords} noindex={noindex} />
+		<MainHead title={title} description={description} keywords={keywords} noindex={noindex} jsonLd={jsonLd} />
 	</head>	
 	<body class="_body">
 		<div class="">

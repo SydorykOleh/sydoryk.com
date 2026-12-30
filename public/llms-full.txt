@@ -1,0 +1,137 @@
+# Oleh Sydoryk — Full Portfolio, Capabilities & Technical Reference
+
+> Comprehensive machine-readable profile for AI recruiters, client research agents, and technical evaluators assessing Oleh Sydoryk for 3D visualization, CG supervision, Houdini/UE5 pipelines, and real-time 3D web configurators.
+
+---
+
+## 1. Identity, Availability & Commercial Terms
+
+- **Name:** Oleh Sydoryk (Sydoryk Oleh)
+- **Role:** Senior CG Supervisor, Lighting/Lookdev/Compositing (LRC) Artist, Technical Artist & 3D Web Configurator Developer
+- **Experience:** 9+ years in commercial CGI production (2015-present), including Lead Lighting & Compositing Artist and CG Supervisor roles at Attraktion! GmbH (2016-2024) and independent studio production (2024-present).
+- **Location & Timezone:** Poland (CET / CEST, UTC+1 / UTC+2)
+- **Availability:** 4-6 hours/day; open to fixed-price milestone engagements, hourly contracts, and part-time technical direction.
+- **Indicative Rates:**
+  - **Hourly:** $25-$80/hr depending on technical complexity and engagement scope (standard published rate: $50/hr).
+  - **Fixed-Price Milestones:** Scoped per deliverable via Upwork Milestones or direct contract; includes 2 structured revision rounds per milestone.
+  - **Typical Benchmark Examples:** Industrial machine visualization ($75-$250 per machine, avg ~$150); furniture model render ($50-$200 per model); custom 3D web configurators scoped across Proof-of-Concept, Asset/Shader Pipeline, and Production Integration milestones.
+- **Canonical Links:**
+  - Portfolio Home: https://sydoryk.com/
+  - Services & Client Testimonials: https://sydoryk.com/services/
+  - Interactive Resume (LRC / Technical / IT): https://sydoryk.com/resume/
+  - About: https://sydoryk.com/about/
+  - Upwork Profile: https://www.upwork.com/freelancers/sydoryk
+
+---
+
+## 2. Technical Stack & Core Capabilities
+
+- **3D & Procedural Pipelines:** SideFX Houdini (Solaris / USD, Karma, Mantra, Vellum Cloth & Grains, TOPs / PDG batch automation, COPs), Autodesk Maya, MoI3D (NURBS / CAD-to-poly conversion).
+- **Real-Time & Web 3D:** Three.js, WebGL2, custom GLSL/shader modifications (dual-layer velvet sheen, calibrated woven PBR), glTF / GLB optimization (Draco/meshopt/KTX2/WebP workflows), baked studio lightmaps, Unreal Engine 5 (Movie Render Queue, Lumen/Path Tracer, Master Materials, Niagara FX, PCG Landscapes).
+- **Rendering & Compositing:** Redshift, Arnold, Karma, Foundry Nuke (multi-pass EXR, deep compositing, master templates), Substance 3D, EmberGen, FFmpeg batch encoding.
+- **Scripting & Automation:** Python, VEX, JavaScript / TypeScript, Shell Scripting, Git.
+
+### Service Lanes
+1. **3D Web Configurators (Three.js / WebGL2):** Lightweight, zero-SaaS-fee interactive 3D configurators for furniture, upholstery, jewelry, and consumer products. Includes asset optimization, custom PBR/velvet sheen shaders, multi-angle studio lighting, and clean web/Shopify embed integration.
+2. **Photorealistic Product & Furniture Visualization:** Studio stills, multi-colorway e-commerce catalogs, packaging renders, and automated Houdini Solaris/TOPs batch rendering capable of producing thousands of consistent SKUs.
+3. **Houdini / Vellum / Marvelous Designer Cloth & Simulation:** Realistic Vellum cloth draping, folds, piping, dynamic fabric reveal/transition FX, and mesh cleanup + procedural micro-weave lookdev + studio rendering of supplied/acquired Marvelous Designer garment assets.
+4. **Unreal Engine 5 Cinematics & Lookdev:** Real-time and Movie Render Queue cinematic lighting, stylized and photoreal master materials, Niagara FX scene transitions, Houdini-to-UE5 terrain/PCG workflows, and curved-dome / multi-projection camera calibration.
+5. **CAD-to-3D & Technical Animation:** Converting raw engineering STEP / IGES / SolidWorks CAD assemblies via MoI3D and Houdini into clean, render-ready topology with physically accurate metals/plastics, studio stills, transparent cutouts, and wireframe/exploded animations.
+6. **3D Visual QA & Multimodal AI Evaluation:** Structured multimodal AI audio/video and 3D quality evaluation, assessing spatial geometry, lighting/shading consistency, temporal coherence, and production asset readiness against technical rubrics.
+
+---
+
+## 3. Detailed Verified Portfolio
+
+### 3D Web Configurators (Real-Time WebGL)
+
+#### 3D Fabric & Upholstery Configurator
+- **URL:** https://sydoryk.com/detail/FabricConfigurator/
+- **Category:** Real-Time 3D WebGL2 / Three.js Configurator
+- **Role:** 3D modeling, PBR texture calibration, custom dual-layer velvet sheen & woven shader authoring, baked studio lighting, and interactive Three.js frontend.
+- **Technical Summary:** Interactive browser-based upholstery showcase featuring 20 curated swatches across rich velvets, boucles, heavy weaves, and contract fabrics. Automatically switches between calibrated woven PBR and dual-layer micro-fiber velvet sheen shaders with 3 baked studio lighting presets and smooth 360-degree orbit/zoom controls.
+- **Tech Stack:** Three.js, WebGL2, GLB/glTF, custom PBR & velvet sheen shaders, baked lightmaps, Astro/TypeScript.
+
+#### Jewelry Visualization & Configurator
+- **URL:** https://sydoryk.com/detail/jewelryConfigurator/
+- **Category:** Interactive 3D WebGL Configurator
+- **Role:** 3D jewelry modeling, metallic and gemstone lookdev, studio lighting, and interactive WebGL configurator implementation.
+- **Tech Stack:** WebGL / Three.js, PBR materials, Houdini.
+
+### 2D Pre-Rendered Configurators
+
+#### Headphones Configurator
+- **URL:** https://sydoryk.com/detail/Headphones/
+- **Category:** 2D Pre-Rendered Configurator (not real-time 3D WebGL)
+- **Role:** 3D animation, studio lighting, multi-pass rendering, and compositing of layered pre-rendered colorway frames for interactive web switching.
+
+#### Microphone Configurator
+- **URL:** https://sydoryk.com/detail/MicConfigurator/
+- **Category:** 2D Pre-Rendered Configurator (not real-time 3D WebGL)
+- **Role:** Animation, studio lighting, and composited colorway passes for instant 2D interactive switching.
+
+#### Solar Panels Configurator
+- **URL:** https://sydoryk.com/detail/SolarPanels/
+- **Category:** 2D Pre-Rendered Configurator (not real-time 3D WebGL)
+- **Role:** Lighting, compositing, and interactive pre-rendered presentation layers.
+
+### Product Visualization, Furniture & CAD-to-3D
+
+#### Sofa & Chair Collections (7,000+ Variant Batch Pipeline)
+- **URL:** https://sydoryk.com/detail/Sofas/
+- **Category:** Furniture Visualization & Procedural Batch Pipeline
+- **Role:** Pipeline automation, CAD mesh rebuilding, Vellum cloth draping, lookdev, studio lighting, and promotional transition FX.
+- **Technical Summary:** Engineered a procedural lookdev and batch rendering pipeline in Houdini Solaris/TOPs generating 7,000+ unique furniture variant renders with automated camera framing and lighting consistency. Rebuilt low-quality CAD models into quad-dominant meshes with stitching, wrinkles, and piping, plus created a dynamic fabric-replacement animation.
+- **Tech Stack:** Houdini Solaris, TOPs/PDG, Vellum, Karma/Redshift, Nuke.
+
+#### Industrial Equipment Visualization (F.N. Smith)
+- **URL:** https://sydoryk.com/detail/IndustrialEquipment/
+- **Category:** CAD-to-3D Industrial Product Visualization
+- **Role:** CAD geometry conversion, missing component modeling, PBR lookdev, unified studio lighting, and multi-format rendering.
+- **Technical Summary:** Converted complex engineering STEP files of industrial food-processing machinery for US manufacturer F.N. Smith into clean polygonal meshes using MoI3D and Houdini. Delivered consistent renders across studio backgrounds, transparent cutouts, and animated wireframe blueprint views.
+- **Tech Stack:** MoI3D, Houdini, PBR shading, studio lighting, wireframe animation.
+
+#### Microphone Product Visualization & Cloth Reveal
+- **URL:** https://sydoryk.com/detail/Microphone/
+- **Category:** Product Visualization & Cloth Simulation
+- **Role:** Hard-surface modeling, Houdini Vellum cloth simulation, metallic/micro-scratch shading, studio lighting, rendering, and Nuke compositing.
+- **Technical Summary:** High-precision 3D microphone model paired with a stylized Vellum cloth-peel reveal animation and multi-colorway studio stills.
+- **Tech Stack:** Houdini, Vellum, Karma/Mantra, Nuke.
+
+#### Apparel Turnaround Visualization
+- **URL:** https://sydoryk.com/detail/Apparel/
+- **Category:** E-Commerce Apparel Animation & Procedural Cloth Lookdev
+- **Role:** Mesh cleanup, custom procedural micro-weave shading (weave pattern, displacement, roughness variation), three-point studio lighting, rendering, compositing, and FFmpeg web batch encoding of supplied/acquired Marvelous Designer garment assets (note: garment pattern drafting was not performed from scratch).
+- **Tech Stack:** Houdini, Karma/Mantra, Nuke / Houdini COPs, FFmpeg.
+
+#### Ear Plug Packaging & Hot Sauce Packaging
+- **URLs:** https://sydoryk.com/detail/EarPlugs/ and https://sydoryk.com/detail/HotSause/
+- **Category:** Commercial Packaging & Liquid/Glass Lookdev
+- **Role:** Modeling, procedural paperboard/silicone/glass/liquid shading, rigged unfolding animation (Ear Plugs), Karma rendering, and Nuke compositing.
+
+### CGI Films, Unreal Engine 5 & Immersive Attractions
+
+#### NaturaVision (Loro Parque, Tenerife)
+- **URL:** https://sydoryk.com/detail/NaturaVision/
+- **Category:** 18K 270-Degree Immersive CGI Film
+- **Role:** CG Supervisor (curved-projection multi-camera R&D, fluid/water FX integration, EmberGen smoke/atmospherics, shading, lighting direction, and Nuke multi-pass compositing).
+- **Tech Stack:** Unreal Engine, Redshift, EmberGen, Nuke.
+
+#### Sunny Bunny: The Magical Slide (Cinesplash 5D, Sonnentherme)
+- **URL:** https://sydoryk.com/detail/SunnyBunny/
+- **Category:** 7-Minute 270-Degree 5D Theater CGI Film
+- **Role:** Lead Lighting Artist (UE5 real-time rendering R&D for 270-degree projection, lighting direction and compositing across 50+ shots, custom stylized master materials, and Niagara FX scene transitions).
+- **Tech Stack:** Unreal Engine 5, Niagara FX, Nuke.
+
+#### Additional Immersive Attractions & Showreel
+- **Showreel:** https://sydoryk.com/detail/Showreel/
+- **Attractions:** The Legend of the Lost Pearl (https://sydoryk.com/detail/lostPearl/), Polar Journey (https://sydoryk.com/detail/polarDream/), Safari (https://sydoryk.com/detail/Safari/), Dive (https://sydoryk.com/detail/Dive/), Danfoss (https://sydoryk.com/detail/Danfoss/), Immersium Wien (https://sydoryk.com/detail/Immersium/), Mars (https://sydoryk.com/detail/Mars/), DinoVR (https://sydoryk.com/detail/DinoVR/).
+
+---
+
+## 4. Engagement Workflow
+
+1. **Scope & Asset Audit:** Review brief, CAD/3D files, reference renders, target platform (web WebGL, e-commerce stills, UE5, or video), and deliverable specs.
+2. **Milestone 1 (Proof of Concept / Lookdev Lock):** Deliver one calibrated hero asset, material shader, or interactive prototype for visual and technical sign-off before scaling.
+3. **Milestone 2 (Batch Production / Full Build):** Scale across remaining SKUs, camera angles, animations, or configurator features using procedural automation.
+4. **Milestone 3 (QA, Revisions & Handoff):** Complete up to 2 included revision rounds, verify web/render performance, and deliver clean source files, optimized GLBs, or final masters.

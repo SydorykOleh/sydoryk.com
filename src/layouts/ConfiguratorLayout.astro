@@ -11,14 +11,15 @@ interface Props {
     keywords?: string;
     fullWidth?: boolean;
     bodyClass?: string;
+    jsonLd?: Record<string, any> | Record<string, any>[] | undefined;
 }
 
-const { title, description, keywords, fullWidth = false, bodyClass = '' } = Astro.props;
+const { title, description, keywords, fullWidth = false, bodyClass = '', jsonLd } = Astro.props;
 ---
 
 <html lang="en" class="theme-dark">
     <head>
-        <MainHead title={title} description={description} keywords={keywords} />
+        <MainHead title={title} description={description} keywords={keywords} jsonLd={jsonLd} />
     </head>
     <body class={`_body ${bodyClass}`.trim()}>
         <Nav transition:persist />

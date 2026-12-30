@@ -5,6 +5,18 @@ import path from 'path';
 
 const title = "3D Fabric Configurator | Sydoryk Oleh";
 const description = "Interactive 3D configurator for premium upholstery fabric textures with real-time PBR rendering.";
+const fabricJsonLd = {
+    '@type': 'CreativeWork',
+    '@id': 'https://sydoryk.com/detail/FabricConfigurator/#work',
+    name: '3D Fabric & Upholstery Configurator',
+    description:
+        'Real-time Three.js and WebGL2 3D upholstery configurator featuring 20 curated velvet, boucle, heavy weave, and contract fabric PBR swatches with dual-layer micro-fiber velvet sheen shaders and 3 baked studio lighting presets.',
+    url: 'https://sydoryk.com/detail/FabricConfigurator/',
+    image: 'https://sydoryk.com/assets/configurator/renders/BOS-04_angle1.jpeg',
+    datePublished: '2026-07-01',
+    keywords: '3D Fabric Configurator, Three.js, WebGL2, PBR, Velvet Sheen Shader, Upholstery Visualization',
+    creator: { '@id': 'https://sydoryk.com/#person' },
+};
 
 // Read manifest
 const manifestPath = path.join(process.cwd(), 'public/assets/configurator/manifest.json');
@@ -48,6 +60,7 @@ const defaultId = textureById.has('ADO-132') ? 'ADO-132' : (textures[0]?.id || '
     keywords="Fabric, Configurator, 3D, WebGL, Three.js, PBR, Upholstery"
     fullWidth={true}
     bodyClass="fabric-showcase-page"
+    jsonLd={fabricJsonLd}
 >
     <Fragment slot="controls">
         <div class="control-body">
@@ -73,7 +86,7 @@ const defaultId = textureById.has('ADO-132') ? 'ADO-132' : (textures[0]?.id || '
                                 data-default={tex.id === defaultId ? 'true' : undefined}
                                 aria-label={`Select upholstery swatch (${isVelvet ? 'Velvet' : 'Woven'})`}
                             >
-                                <img src={`/assets/configurator/thumbnails/${tex.id}.webp`} alt="" loading="lazy" />
+                                <img src={`/assets/configurator/thumbnails/${tex.id}.webp`} alt={`${tex.id} ${isVelvet ? 'velvet sheen' : 'woven'} upholstery PBR fabric swatch`} loading="lazy" />
                                 <span class="tex-code sr-only">{tex.id}</span>
                             </button>
                         );
@@ -97,7 +110,7 @@ const defaultId = textureById.has('ADO-132') ? 'ADO-132' : (textures[0]?.id || '
                     <button class="reset-camera-btn" id="reset-camera-btn">Reset View</button>
                 </div>
             </div>
-            <div id="three-container"></div>
+            <div id="three-container" role="img" aria-label="Interactive real-time 3D WebGL2 upholstery fabric configurator viewport with 360-degree orbit and zoom"></div>
             <div class="viewer-hint" id="viewer-hint">Drag to rotate 360° &middot; Scroll to zoom</div>
             <div class="loading-overlay" id="loading-overlay">
                 <div class="spinner"></div>
@@ -107,11 +120,17 @@ const defaultId = textureById.has('ADO-132') ? 'ADO-132' : (textures[0]?.id || '
     </div>
 
     <Fragment slot="config-description">
-        <div class="showcase-footer-note">
+        <section class="showcase-footer-note" aria-label="3D Fabric Configurator Case Study Summary">
+            <h1 class="showcase-summary-title">Real-Time 3D Fabric &amp; Upholstery Configurator</h1>
             <p>
-                Interactive real-time 3D upholstery configurator built in Three.js and WebGL2. Each swatch automatically switches between calibrated woven PBR and dual-layer micro-fiber velvet sheen shaders with multi-angle baked studio lighting.
+                Interactive real-time 3D upholstery configurator built in Three.js and WebGL2. Each swatch automatically switches between calibrated woven PBR and dual-layer micro-fiber velvet sheen shaders with multi-angle baked studio lighting and 360-degree camera orbit.
             </p>
-        </div>
+            <p class="showcase-specs">
+                <strong>Tech Stack:</strong> Three.js, WebGL2, glTF/GLB, custom dual-layer velvet sheen &amp; woven PBR shaders, baked studio lightmaps. &middot;
+                <strong>Scope:</strong> 20 curated upholstery swatches (velvet, boucle, heavy weave, contract), 3 studio lighting presets, zero-SaaS-fee web embed. &middot;
+                <strong>Role:</strong> 3D asset prep, PBR material calibration, shader authoring, and WebGL frontend implementation by Oleh Sydoryk.
+            </p>
+        </section>
     </Fragment>
 </ConfiguratorLayout>
 
@@ -445,6 +464,26 @@ const defaultId = textureById.has('ADO-132') ? 'ADO-132' : (textures[0]?.id || '
             border-top-color: #fff;
             border-radius: 50%;
             animation: spin 1s linear infinite;
+        }
+    }
+
+    .showcase-summary-title {
+        font-size: 1rem;
+        font-weight: 600;
+        color: var(--color-100);
+        margin: 0 0 0.45rem;
+        letter-spacing: -0.01em;
+    }
+
+    .showcase-specs {
+        margin-top: 0.55rem;
+        font-size: 0.85rem;
+        color: var(--color-400, #9a9a9a);
+        line-height: 1.55;
+
+        strong {
+            color: var(--color-200);
+            font-weight: 600;
         }
     }
 

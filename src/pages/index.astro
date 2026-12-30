@@ -3,12 +3,31 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import Cards from "../components/Cards.astro";
 import SectionHeader from "../components/SectionHeader.astro";
 import {pageTag, pageDescription,homeTdk} from '../data/content';
+
+const siteUrl = 'https://sydoryk.com';
+const serviceJsonLd = {
+	'@type': 'Service',
+	'@id': `${siteUrl}/#services`,
+	name: '3D Visualization, CG Supervision & Interactive WebGL Configurator Services',
+	provider: { '@id': `${siteUrl}/#person` },
+	areaServed: 'Worldwide',
+	url: `${siteUrl}/services/`,
+	serviceType: [
+		'3D Web Configurators (Three.js / WebGL2)',
+		'Photorealistic Product & Furniture Visualization',
+		'Houdini Vellum & Cloth Simulation',
+		'Unreal Engine 5 Cinematics & Lookdev',
+		'CAD-to-3D Conversion & Technical Animation',
+		'3D Visual QA & Multimodal AI Evaluation',
+	],
+};
 ---
 
 <BaseLayout
 title={homeTdk.title  || ''}
 description ={homeTdk.description  || ''}
 keywords = {homeTdk.keywords  || ''}
+jsonLd={serviceJsonLd}
 >
 	<div class="section hero">
 		<div class="container">

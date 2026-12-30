@@ -19,10 +19,10 @@ A highly immersive CGI movie produced for the massive curved projection system a
 
 ### NaturaVision Scenes
 
-![Screenshot 1](../../assets/projects/NaturaVision/NaturaVision-01.webp)
-![Screenshot 2](../../assets/projects/NaturaVision/NaturaVision-02.webp)
-![Screenshot 3](../../assets/projects/NaturaVision/NaturaVision-03.webp)
-![Screenshot 4](../../assets/projects/NaturaVision/NaturaVision-04.webp)
-![Screenshot 5](../../assets/projects/NaturaVision/NaturaVision-05.webp)
-![Screenshot 6](../../assets/projects/NaturaVision/NaturaVision-06.webp)
-![Screenshot 7](../../assets/projects/NaturaVision/NaturaVision-07.webp)
+![NaturaVision 18K 270-degree immersive CGI movie frame 01 featuring underwater coral reef lighting and lookdev](../../assets/projects/NaturaVision/NaturaVision-01.webp)
+![NaturaVision 18K curved-dome CGI movie frame 02 with volumetric atmospherics and multi-pass Nuke compositing](../../assets/projects/NaturaVision/NaturaVision-02.webp)
+![NaturaVision CGI movie frame 03 showcasing fluid FX and Unreal Engine environment lighting](../../assets/projects/NaturaVision/NaturaVision-03.webp)
+![NaturaVision CGI movie frame 04 produced for Loro Parque Coral Kingdom curved projection](../../assets/projects/NaturaVision/NaturaVision-04.webp)
+![NaturaVision CGI movie frame 05 with stylized volumetric lighting and marine look development](../../assets/projects/NaturaVision/NaturaVision-05.webp)
+![NaturaVision CGI movie frame 06 combining Redshift rendering, EmberGen atmospherics, and Nuke comp](../../assets/projects/NaturaVision/NaturaVision-06.webp)
+![NaturaVision CGI movie frame 07 rendered for 270-degree ultra-high-resolution projection](../../assets/projects/NaturaVision/NaturaVision-07.webp)

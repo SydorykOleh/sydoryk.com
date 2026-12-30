@@ -13,12 +13,47 @@ const testimonials = [
   { text: "Oleh was cooperative and communicative. I would use him for my render projects again in the future! I think we will have more coming down in the pipeline soon." },
   { text: "Oleh was easy to work with and was very prompt!" }
 ];
+
+const servicesJsonLd = {
+	'@type': 'Service',
+	'@id': 'https://sydoryk.com/services/#service',
+	name: '3D Visualization, Procedural Pipeline & WebGL Configurator Services',
+	description: servicesTdk.description,
+	provider: { '@id': 'https://sydoryk.com/#person' },
+	areaServed: 'Worldwide',
+	url: 'https://sydoryk.com/services/',
+	offers: {
+		'@type': 'Offer',
+		priceCurrency: 'USD',
+		priceSpecification: {
+			'@type': 'UnitPriceSpecification',
+			minPrice: 25,
+			maxPrice: 80,
+			price: 50,
+			priceCurrency: 'USD',
+			unitCode: 'HUR',
+		},
+	},
+	hasOfferCatalog: {
+		'@type': 'OfferCatalog',
+		name: 'Core 3D & CG Service Lanes',
+		itemListElement: [
+			{ '@type': 'Offer', itemOffered: { '@type': 'Service', name: '3D Web Configurators (Three.js / WebGL2)' } },
+			{ '@type': 'Offer', itemOffered: { '@type': 'Service', name: 'Photorealistic Product & Furniture Visualization' } },
+			{ '@type': 'Offer', itemOffered: { '@type': 'Service', name: 'Houdini Vellum & Cloth Simulation' } },
+			{ '@type': 'Offer', itemOffered: { '@type': 'Service', name: 'Unreal Engine 5 Cinematics & Lookdev' } },
+			{ '@type': 'Offer', itemOffered: { '@type': 'Service', name: 'CAD-to-3D Conversion & Technical Animation' } },
+			{ '@type': 'Offer', itemOffered: { '@type': 'Service', name: '3D Visual QA & Multimodal AI Evaluation' } },
+		],
+	},
+};
 ---
 
 <BlogPostLayout
 	title={servicesTdk.title || ""}
 	description={servicesTdk.description || ""}
 	keywords={servicesTdk.keywords || ""}
+	jsonLd={servicesJsonLd}
 >
 	<div class="post">
 		<main class="post-wrapper about">

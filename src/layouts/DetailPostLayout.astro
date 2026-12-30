@@ -10,15 +10,15 @@ interface Props {
 	title?: string | undefined;
 	keywords?: string | undefined;
 	description?: string | undefined;
-
+	jsonLd?: Record<string, any> | Record<string, any>[] | undefined;
 }
 
-const { title, description,keywords} = Astro.props;
+const { title, description, keywords, jsonLd } = Astro.props;
 ---
 
 <html lang="en" class="theme-dark">
 	<head>
-		<MainHead title={title} description={description}  keywords={keywords}/>
+		<MainHead title={title} description={description} keywords={keywords} jsonLd={jsonLd} />
 	</head>
 	<body class="_body">
 		<div class="">

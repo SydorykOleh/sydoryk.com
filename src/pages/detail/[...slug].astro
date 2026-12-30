@@ -37,11 +37,29 @@ const configurators: Record<string, any> = {
 };
 
 const CustomComponent = entry.data.customComponent ? configurators[entry.data.customComponent] : null;
+const slugName = entry.id.replace(/\.mdx?$/, '');
+const siteUrl = 'https://sydoryk.com';
+const isRestrictedProject = slugName.toLowerCase() === 'fans';
+const coverPath = entry.data.cover && !entry.data.cover.endsWith('.mp4') ? entry.data.cover : undefined;
+const creativeWorkJsonLd = !isRestrictedProject
+  ? {
+      '@type': 'CreativeWork',
+      '@id': `${siteUrl}/detail/${slugName}/#work`,
+      name: entry.data.title,
+      description: entry.data.desc || entry.data.title,
+      url: `${siteUrl}/detail/${slugName}/`,
+      ...(coverPath ? { image: coverPath.startsWith('http') ? coverPath : `${siteUrl}${coverPath}` } : {}),
+      ...(entry.data.date ? { datePublished: String(entry.data.date) } : {}),
+      ...(entry.data.keywords ? { keywords: entry.data.keywords } : {}),
+      ...(entry.data.tag ? { genre: entry.data.tag } : {}),
+      creator: { '@id': `${siteUrl}/#person` },
+    }
+  : undefined;
 ---
 {CustomComponent ? (
   <CustomComponent />
 ) : (
-  <DetailPostLayout title={entry.data.title} description={entry.data.desc} keywords={entry.data.keywords}>
+  <DetailPostLayout title={entry.data.title} description={entry.data.desc} keywords={entry.data.keywords} jsonLd={creativeWorkJsonLd}>
     <div class="post">
       <main class="post-wrapper">
         <DetailHeader tag="PROJECT" description="">

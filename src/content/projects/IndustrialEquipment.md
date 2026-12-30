@@ -20,17 +20,20 @@ A US-based manufacturing client, [F.N. Smith](https://fnsmithcorp.com), required
 
 
 ### Collage of multiple systems
-![Multiple renders](../../assets/projects/IndustrialEquipment/CAD_mozaic.webp)
+![Collage of CAD-to-3D industrial food processing equipment renders created for F.N. Smith](../../assets/projects/IndustrialEquipment/CAD_mozaic.webp)
 
 ### Individual Machine Visualizations
-![Industrial equipment 1](../../assets/projects/IndustrialEquipment/CAD_01.webp)
-![Industrial equipment 2](../../assets/projects/IndustrialEquipment/CAD_02.webp)
-![Industrial equipment 3](../../assets/projects/IndustrialEquipment/CAD_03.webp)
-![Industrial equipment 4](../../assets/projects/IndustrialEquipment/CAD_04.webp)
-![Industrial equipment 5](../../assets/projects/IndustrialEquipment/CAD_05.webp)
-![Industrial equipment 6](../../assets/projects/IndustrialEquipment/CAD_06.webp)
-![Industrial equipment 7](../../assets/projects/IndustrialEquipment/CAD_07.webp)
+![CAD-to-3D studio render of stainless steel industrial food processing machine 01](../../assets/projects/IndustrialEquipment/CAD_01.webp)
+![CAD-to-3D studio render of modular industrial conveyor and processing unit 02](../../assets/projects/IndustrialEquipment/CAD_02.webp)
+![CAD-to-3D studio render of stainless steel industrial machinery assembly 03](../../assets/projects/IndustrialEquipment/CAD_03.webp)
+![CAD-to-3D studio render of industrial processing equipment 04 with physically accurate metal PBR shaders](../../assets/projects/IndustrialEquipment/CAD_04.webp)
+![CAD-to-3D studio render of automated industrial equipment system 05](../../assets/projects/IndustrialEquipment/CAD_05.webp)
+![CAD-to-3D studio render of precision-converted STEP CAD machinery unit 06](../../assets/projects/IndustrialEquipment/CAD_06.webp)
+![CAD-to-3D studio render of industrial food processing line equipment 07](../../assets/projects/IndustrialEquipment/CAD_07.webp)
 
 ### Wireframe style
-<video width="100%" autoplay loop muted> <source src="/assets/projects/IndustrialEquipment/IndustrialEquipment_wireframe.mp4" type="video/mp4"> </video>
+<video width="100%" autoplay loop muted playsinline aria-label="Wireframe blueprint 3D animation of industrial food processing machinery converted from engineering STEP CAD files">
+  <source src="/assets/projects/IndustrialEquipment/IndustrialEquipment_wireframe.mp4" type="video/mp4">
+  Technical 3D wireframe blueprint animation of industrial processing equipment converted from engineering STEP CAD assemblies in MoI3D and Houdini.
+</video>
 
