@@ -14,6 +14,7 @@ export class FabricState {
     currentModel = 'chair_bake.gltf';
     currentPreset = 'normal';
     currentTextureId = 'SOH-02';
+    currentBatch = 'Batch05';
     currentCollection = '';
     currentAngle = 0; // 0, 1, 2
     currentRepeat = 8;

@@ -431,40 +431,41 @@ export class FabricUI {
 
                 this.state.activeRenders = target.dataset.renders ? target.dataset.renders.split(',') : [];
 
-                this.state.activeRenders.forEach(renderPath => {
-                    if (!this.preloadedImages.has(renderPath)) {
-                        const img = new Image();
-                        img.src = `/assets/configurator/renders/${renderPath}`;
-                        this.preloadedImages.set(renderPath, img);
-                    }
-                });
+                if (renderImage) {
+                    this.state.activeRenders.forEach(renderPath => {
+                        if (!this.preloadedImages.has(renderPath)) {
+                            const img = new Image();
+                            img.src = `/assets/configurator/renders/${renderPath}`;
+                            this.preloadedImages.set(renderPath, img);
+                        }
+                    });
+                }
 
                 const batchId = target.dataset.batch || '';
+                this.state.currentBatch = batchId;
+
+                // Auto-select material based on texture prefix before loading textures
+                const texPrefix = this.state.currentTextureId.split('-')[0];
+                const isVelvet = ["ADO", "BOS", "DAR"].includes(texPrefix);
+                const desiredMaterial: 'default' | 'velvet' = isVelvet ? 'velvet' : 'default';
+
+                const activeMatBadge = document.getElementById('active-material-type');
+                if (activeMatBadge) {
+                    activeMatBadge.textContent = isVelvet ? 'Velvet Sheen' : 'Woven Fabric';
+                }
+
+                const targetMatBtn = document.querySelector(`.material-btn[data-material="${desiredMaterial}"]`) as HTMLButtonElement | null;
+                if (targetMatBtn) {
+                    materialBtns.forEach(b => b.classList.remove('active'));
+                    targetMatBtn.classList.add('active');
+                }
+
+                this.state.currentMaterialType = desiredMaterial;
+                this.loader.updateActiveMaterial(false);
                 this.loader.updateFabricMaterial(this.state.currentTextureId, batchId);
+                updateModeState();
                 updateRenderPreview();
                 updateCCPreview();
-
-                // Auto-select material based on texture prefix
-                const texPrefix = this.state.currentTextureId.split('-')[0];
-                if (["ADO", "BOS", "DAR"].includes(texPrefix)) {
-                    const velvetBtn = document.querySelector('.material-btn[data-material="velvet"]') as HTMLButtonElement;
-                    if (velvetBtn && !velvetBtn.classList.contains('active')) {
-                        velvetBtn.click();
-                    } else if (!velvetBtn) {
-                        this.state.currentMaterialType = 'velvet';
-                        this.loader.updateActiveMaterial();
-                        updateModeState();
-                    }
-                } else {
-                    const fabricBtn = document.querySelector('.material-btn[data-material="default"]') as HTMLButtonElement;
-                    if (fabricBtn && !fabricBtn.classList.contains('active')) {
-                        fabricBtn.click();
-                    } else if (!fabricBtn) {
-                        this.state.currentMaterialType = 'default';
-                        this.loader.updateActiveMaterial();
-                        updateModeState();
-                    }
-                }
             });
         });
 
@@ -695,13 +696,19 @@ export class FabricUI {
             });
         }
 
-        // Initialize default texture
+        // Initialize default texture (prefer explicit data-default="true" per page)
         let defaultBtn = Array.from(textureBtns).find(btn => {
-            const b = btn as HTMLElement;
-            const codeSpan = b.querySelector('.tex-code');
-            const id = codeSpan ? codeSpan.textContent : b.dataset.id;
-            return id === this.state.currentTextureId;
-        }) as HTMLButtonElement;
+            return (btn as HTMLElement).dataset.default === 'true';
+        }) as HTMLButtonElement | undefined;
+
+        if (!defaultBtn) {
+            defaultBtn = Array.from(textureBtns).find(btn => {
+                const b = btn as HTMLElement;
+                const codeSpan = b.querySelector('.tex-code');
+                const id = codeSpan ? codeSpan.textContent : b.dataset.id;
+                return id === this.state.currentTextureId;
+            }) as HTMLButtonElement | undefined;
+        }
 
         if (colBtns.length === 0) {
             textureBtns.forEach(btn => btn.classList.add('visible'));

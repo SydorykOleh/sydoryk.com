@@ -17,101 +17,159 @@ try {
     console.error("Error parsing manifest:", e);
 }
 
-// Filter to display only specified batches (Batch04 and Batch05)
+// Curated 20-swatch showcase spanning velvet, boucle, heavy weave, and contract fabrics
 const allowedBatches = ['batch04', 'batch05'];
-const textures = manifest.textures.filter(tex => 
+const velvetPrefixes = new Set(['ADO', 'BOS', 'DAR']);
+const rawTextures = manifest.textures.filter((tex: any) =>
     allowedBatches.includes((tex.batch || '').toLowerCase())
 );
+
+const curatedIds = [
+    // Rich velvets (8)
+    'ADO-132', 'ADO-126', 'BOS-04', 'BOS-07',
+    'BOS-03', 'ADO-10', 'DAR-02', 'DAR-04',
+    // Varied woven, boucle & contract textures (12)
+    'CAN-02', 'CAN-03', 'CAN-05', 'CAN-01',
+    'FREY-03', 'FREY-02', 'EV-02', 'EV-04',
+    'SOH-02', 'TRE-06', 'LAV-02', 'KIM-02'
+];
+
+const textureById = new Map(rawTextures.map((t: any) => [t.id, t]));
+const textures = curatedIds
+    .map(id => textureById.get(id))
+    .filter(Boolean)
+    .slice(0, 20);
+const defaultId = textureById.has('ADO-132') ? 'ADO-132' : (textures[0]?.id || '');
 ---
 
 <ConfiguratorLayout
     title={title}
     description={description}
     keywords="Fabric, Configurator, 3D, WebGL, Three.js, PBR, Upholstery"
+    fullWidth={true}
+    bodyClass="fabric-showcase-page"
 >
     <Fragment slot="controls">
         <div class="control-body">
+            <div class="panel-header">
+                <div class="panel-title-row">
+                    <h3>Upholstery</h3>
+                    <span class="material-pill" id="active-material-type">Velvet Sheen</span>
+                </div>
+                <p class="panel-subtitle">{textures.length} curated PBR swatches</p>
+            </div>
+
             <div class="control-section">
-                <h4>Select Fabric</h4>
                 <div class="texture-grid" id="texture-grid">
-                    {textures.map(tex => (
-                        <button 
-                            class="texture-btn swatch visible" 
-                            data-id={tex.id} 
-                            data-batch={tex.batch}
-                            data-collection={tex.collection}
-                            data-renders={tex.renders ? tex.renders.join(',') : ''}
-                            title={tex.id}
-                        >
-                            <img src={`/assets/configurator/thumbnails/${tex.id}.webp`} alt={tex.id} loading="lazy" />
-                            <span class="tex-code sr-only">{tex.id}</span>
-                        </button>
-                    ))}
+                    {textures.map((tex: any) => {
+                        const prefix = (tex.id || '').split('-')[0];
+                        const isVelvet = velvetPrefixes.has(prefix);
+                        return (
+                            <button
+                                class="texture-btn swatch visible"
+                                data-id={tex.id}
+                                data-batch={tex.batch}
+                                data-collection={tex.collection}
+                                data-default={tex.id === defaultId ? 'true' : undefined}
+                                aria-label={`Select upholstery swatch (${isVelvet ? 'Velvet' : 'Woven'})`}
+                            >
+                                <img src={`/assets/configurator/thumbnails/${tex.id}.webp`} alt="" loading="lazy" />
+                                <span class="tex-code sr-only">{tex.id}</span>
+                            </button>
+                        );
+                    })}
                 </div>
             </div>
         </div>
     </Fragment>
 
     <div class="viewer-3d-wrapper">
-        <div class="viewer-3d">
+        <div class="viewer-3d" id="fabric-viewer-stage">
             <div class="viewer-overlay-controls">
                 <div class="overlay-group angle-controls-group">
                     <div class="button-group angle-selectors" id="angle-selectors">
-                        <button class="active" data-angle="0">Light 1</button>
-                        <button data-angle="1">Light 2</button>
-                        <button data-angle="2">Light 3</button>
+                        <button class="active" data-angle="0">Studio 1</button>
+                        <button data-angle="1">Studio 2</button>
+                        <button data-angle="2">Studio 3</button>
                     </div>
                 </div>
                 <div class="overlay-group camera-group">
-                    <button class="reset-camera-btn" id="reset-camera-btn">Reset Camera</button>
+                    <button class="reset-camera-btn" id="reset-camera-btn">Reset View</button>
                 </div>
             </div>
             <div id="three-container"></div>
+            <div class="viewer-hint" id="viewer-hint">Drag to rotate 360° &middot; Scroll to zoom</div>
             <div class="loading-overlay" id="loading-overlay">
                 <div class="spinner"></div>
-                <span>Loading Assets...</span>
+                <span>Loading 3D Scene...</span>
             </div>
         </div>
     </div>
 
     <Fragment slot="config-description">
-        <div class="content">
-            <div class="row desc">
-                <div class="col-1a">
-                    <div class="post-desc">
-                        <p>
-                            An interactive, real-time 3D product configurator developed in Three.js and WebGL to showcase premium upholstery fabrics on commercial furniture models.
-                        </p>
-                        <p>
-                            The rendering engine utilizes a custom physical PBR shader pipeline featuring automated sheen distribution for micro-fiber velvets, calibrated normal response, and multi-angle baked studio lighting for instant, photorealistic material visualization directly in the browser.
-                        </p>
-                        <p>
-                            Textures and normal maps are dynamically loaded on demand, ensuring rapid initial page load times and zero-latency material inspection across desktop and mobile devices.
-                        </p>
-                    </div>
-                </div>
-            </div>
+        <div class="showcase-footer-note">
+            <p>
+                Interactive real-time 3D upholstery configurator built in Three.js and WebGL2. Each swatch automatically switches between calibrated woven PBR and dual-layer micro-fiber velvet sheen shaders with multi-angle baked studio lighting.
+            </p>
         </div>
     </Fragment>
 </ConfiguratorLayout>
 
 <style lang="scss">
+    :global(body.fabric-showcase-page .configurator-wrapper) {
+        max-width: 1720px !important;
+        grid-template-columns: 356px minmax(0, 1fr) !important;
+        grid-template-rows: auto auto !important;
+        gap: 24px !important;
+        padding: 1rem 2rem 2.5rem !important;
+        align-items: start !important;
+        min-height: auto !important;
+    }
+
+    :global(body.fabric-showcase-page .configurator-wrapper .controls-sidebar) {
+        grid-column: 1 !important;
+        grid-row: 1 !important;
+        margin-top: 0 !important;
+        position: sticky;
+        top: 1rem;
+    }
+
+    :global(body.fabric-showcase-page .configurator-wrapper .canvas-container) {
+        grid-column: 2 !important;
+        grid-row: 1 !important;
+        width: 100%;
+        align-items: stretch;
+    }
+
+    :global(body.fabric-showcase-page .configurator-wrapper .config-description) {
+        grid-column: 1 / span 2 !important;
+        grid-row: 2 !important;
+        padding-top: 0.25rem !important;
+        padding-bottom: 0 !important;
+    }
+
     .viewer-3d-wrapper {
         width: 100%;
-        max-width: 900px;
-        margin: 0 auto;
+        max-width: none;
     }
 
     .viewer-3d {
         background: rgb(207, 207, 207);
-        border: 1px solid rgba(255, 255, 255, 0.05);
-        border-radius: 16px;
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 18px;
         overflow: hidden;
         position: relative;
         display: flex;
         flex-direction: column;
         width: 100%;
-        aspect-ratio: 1 / 1;
+        height: min(82vh, 880px);
+        min-height: 580px;
+        box-shadow: 0 18px 48px rgba(0, 0, 0, 0.32);
+        cursor: grab;
+
+        &:active {
+            cursor: grabbing;
+        }
     }
 
     #three-container {
@@ -132,49 +190,78 @@ const textures = manifest.textures.filter(tex =>
     .control-body {
         display: flex;
         flex-direction: column;
-        gap: 1.5rem;
-        width: 320px;
-        max-width: 100%;
+        gap: 0.75rem;
+        width: 100%;
+        padding: 1.25rem;
+        border-radius: 18px;
+        background: rgba(255, 255, 255, 0.03);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
+        box-sizing: border-box;
+    }
+
+    .panel-header {
+        display: flex;
+        flex-direction: column;
+        gap: 0.35rem;
+        padding-bottom: 0.85rem;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+    }
+
+    .panel-title-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+
+        h3 {
+            margin: 0;
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            color: var(--color-100, #f5f5f5);
+            font-weight: 600;
+        }
+    }
+
+    .material-pill {
+        font-size: 0.7rem;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: rgba(255, 255, 255, 0.88);
+        background: rgba(255, 255, 255, 0.08);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        padding: 0.24rem 0.65rem;
+        border-radius: 999px;
+        white-space: nowrap;
+    }
+
+    .panel-subtitle {
+        margin: 0;
+        font-size: 0.78rem;
+        color: var(--color-400, #9a9a9a);
     }
 
     .control-section {
         display: flex;
         flex-direction: column;
-        gap: 0.75rem;
-
-        h4 {
-            margin: 0;
-            font-size: 0.85rem;
-            text-transform: uppercase;
-            letter-spacing: 1px;
-            color: var(--color-400, #888);
-            font-weight: 600;
-        }
     }
 
     .texture-grid {
         display: grid;
-        grid-template-columns: repeat(5, 1fr);
-        gap: 8px;
-        max-height: 540px;
-        overflow-y: auto;
-        padding: 4px 6px 4px 0;
-
-        &::-webkit-scrollbar {
-            width: 4px;
-        }
-        &::-webkit-scrollbar-thumb {
-            background: rgba(255, 255, 255, 0.2);
-            border-radius: 4px;
-        }
+        grid-template-columns: repeat(4, 1fr);
+        gap: 12px;
+        padding: 12px 8px 14px;
+        box-sizing: border-box;
 
         .texture-btn {
             aspect-ratio: 1 / 1;
             width: 100%;
             height: auto;
-            background: rgba(255, 255, 255, 0.03);
-            border: 2px solid transparent;
-            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.04);
+            border: 2px solid rgba(255, 255, 255, 0.08);
+            border-radius: 10px;
             padding: 0;
             cursor: pointer;
             overflow: hidden;
@@ -182,7 +269,7 @@ const textures = manifest.textures.filter(tex =>
             align-items: center;
             justify-content: center;
             position: relative;
-            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
 
             img {
                 width: 100%;
@@ -205,25 +292,38 @@ const textures = manifest.textures.filter(tex =>
             }
 
             &:hover {
-                transform: scale(1.1);
-                border-color: rgba(255, 255, 255, 0.4);
+                transform: translateY(-2px) scale(1.04);
+                border-color: rgba(255, 255, 255, 0.55);
                 z-index: 2;
             }
 
             &.active {
-                border-color: #fff;
-                box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.3);
-                transform: scale(1.08);
+                border-color: #ffffff;
+                box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.28), 0 6px 16px rgba(0, 0, 0, 0.35);
+                transform: scale(1.04);
                 z-index: 3;
             }
         }
     }
 
+    .showcase-footer-note {
+        max-width: 780px;
+        margin: 0.25rem auto 0;
+        text-align: center;
+
+        p {
+            margin: 0;
+            font-size: 0.92rem;
+            line-height: 1.65;
+            color: var(--color-300, #b5b5b5);
+        }
+    }
+
     .viewer-overlay-controls {
         position: absolute;
-        top: 1rem;
-        left: 1rem;
-        right: 1rem;
+        top: 1.1rem;
+        left: 1.1rem;
+        right: 1.1rem;
         display: flex;
         align-items: center;
         justify-content: space-between;
@@ -240,10 +340,11 @@ const textures = manifest.textures.filter(tex =>
         }
 
         .button-group {
-            background: rgba(0, 0, 0, 0.4);
-            backdrop-filter: blur(4px);
-            border: 1px solid rgba(255, 255, 255, 0.1);
-            border-radius: 8px;
+            background: rgba(18, 18, 22, 0.62);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            border-radius: 999px;
             padding: 4px;
             display: inline-flex;
             gap: 4px;
@@ -251,49 +352,75 @@ const textures = manifest.textures.filter(tex =>
             button {
                 background: transparent;
                 border: none;
-                color: rgba(255, 255, 255, 0.7);
-                font-size: 0.75rem;
-                padding: 0.35rem 0.8rem;
-                border-radius: 6px;
+                color: rgba(255, 255, 255, 0.78);
+                font-size: 0.76rem;
+                padding: 0.38rem 0.9rem;
+                border-radius: 999px;
                 cursor: pointer;
                 font-weight: 500;
                 transition: all 0.2s ease;
 
                 &.active {
-                    background: rgba(255, 255, 255, 0.25);
-                    color: #fff;
+                    background: rgba(255, 255, 255, 0.92);
+                    color: #141418;
+                    font-weight: 600;
                 }
 
                 &:hover:not(.active) {
-                    background: rgba(255, 255, 255, 0.1);
+                    background: rgba(255, 255, 255, 0.12);
+                    color: #ffffff;
                 }
             }
         }
 
         .reset-camera-btn {
-            background: rgba(0, 0, 0, 0.4);
-            border: 1px solid rgba(255, 255, 255, 0.2);
-            color: #fff;
-            padding: 0.45rem 0.9rem;
-            border-radius: 8px;
+            background: rgba(18, 18, 22, 0.62);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            color: #ffffff;
+            padding: 0.48rem 1rem;
+            border-radius: 999px;
             cursor: pointer;
-            backdrop-filter: blur(4px);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
             font-weight: 500;
-            font-size: 0.75rem;
+            font-size: 0.76rem;
             transition: all 0.2s ease;
 
             &:hover {
-                background: rgba(0, 0, 0, 0.6);
-                border-color: rgba(255, 255, 255, 0.4);
+                background: rgba(18, 18, 22, 0.85);
+                border-color: rgba(255, 255, 255, 0.36);
             }
+        }
+    }
+
+    .viewer-hint {
+        position: absolute;
+        bottom: 1.1rem;
+        left: 50%;
+        transform: translateX(-50%);
+        background: rgba(18, 18, 22, 0.62);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        color: rgba(255, 255, 255, 0.88);
+        font-size: 0.76rem;
+        padding: 0.38rem 0.95rem;
+        border-radius: 999px;
+        pointer-events: none;
+        z-index: 5;
+        white-space: nowrap;
+        transition: opacity 0.35s ease;
+
+        &.hidden {
+            opacity: 0;
         }
     }
 
     .loading-overlay {
         position: absolute;
         top: 0; left: 0; right: 0; bottom: 0;
-        background: rgba(0, 0, 0, 0.8);
-        backdrop-filter: blur(5px);
+        background: rgba(18, 18, 22, 0.78);
+        backdrop-filter: blur(6px);
         display: flex;
         flex-direction: column;
         align-items: center;
@@ -314,7 +441,7 @@ const textures = manifest.textures.filter(tex =>
         .spinner {
             width: 40px;
             height: 40px;
-            border: 3px solid rgba(255, 255, 255, 0.1);
+            border: 3px solid rgba(255, 255, 255, 0.14);
             border-top-color: #fff;
             border-radius: 50%;
             animation: spin 1s linear infinite;
@@ -324,17 +451,82 @@ const textures = manifest.textures.filter(tex =>
     @keyframes spin {
         to { transform: rotate(360deg); }
     }
+
+    @media (max-width: 1100px) {
+        :global(body.fabric-showcase-page .configurator-wrapper) {
+            grid-template-columns: 290px minmax(0, 1fr) !important;
+            gap: 18px !important;
+            padding: 1rem 1.25rem 2rem !important;
+        }
+
+        .texture-grid {
+            grid-template-columns: repeat(4, 1fr);
+            gap: 9px;
+            padding: 10px 4px 12px;
+        }
+    }
+
+    @media (max-width: 768px) {
+        :global(body.fabric-showcase-page .configurator-wrapper) {
+            display: flex !important;
+            flex-direction: column !important;
+            padding: 1rem !important;
+            padding-bottom: 80px !important;
+        }
+
+        :global(body.fabric-showcase-page .configurator-wrapper .canvas-container) {
+            order: 1 !important;
+        }
+
+        :global(body.fabric-showcase-page .configurator-wrapper .config-description) {
+            order: 2 !important;
+        }
+
+        :global(body.fabric-showcase-page .configurator-wrapper .controls-sidebar) {
+            order: 3 !important;
+            position: fixed !important;
+            top: auto !important;
+        }
+
+        .viewer-3d {
+            height: auto;
+            min-height: 340px;
+            aspect-ratio: 1 / 1;
+            border-radius: 14px;
+        }
+
+        .control-body {
+            padding: 0.75rem 0 0;
+            background: transparent;
+            border: none;
+            box-shadow: none;
+        }
+
+        .texture-grid {
+            grid-template-columns: repeat(5, 1fr);
+            gap: 10px;
+            padding: 12px 4px 14px;
+        }
+    }
 </style>
 
 <script>
     import { initFabricViewer } from '../fabric-viewer';
-    
+
     let cleanup: (() => void) | undefined | void;
 
     document.addEventListener('astro:page-load', () => {
         if (document.getElementById('three-container')) {
             if (cleanup) cleanup();
             cleanup = initFabricViewer();
+
+            const stage = document.getElementById('fabric-viewer-stage');
+            const hint = document.getElementById('viewer-hint');
+            if (stage && hint) {
+                const hideHint = () => hint.classList.add('hidden');
+                stage.addEventListener('pointerdown', hideHint, { once: true });
+                stage.addEventListener('wheel', hideHint, { once: true, passive: true });
+            }
         }
     });
 

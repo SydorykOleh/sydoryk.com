@@ -327,12 +327,13 @@ export class FabricLoader {
         m.velvetMaterial.needsUpdate = true;
     }
 
-    updateFabricMaterial(textureId: string, batchId: string = '') {
+    updateFabricMaterial(textureId: string, batchId: string = this.state.currentBatch) {
         if (!textureId) return;
         
         const isGltf = this.state.currentModel.endsWith('.gltf') || this.state.currentModel.endsWith('.glb');
         const applyFlipY = !isGltf;
-        const res = batchId === 'Batch05' ? '4k' : '2k';
+        const resolvedBatch = batchId || this.state.currentBatch;
+        const res = resolvedBatch === 'Batch05' ? '4k' : '2k';
         const basePath = `/assets/configurator/textures/${textureId}_${res}/`;
         const texPrefix = textureId.split('-')[0];
         const isBatch04Velvet = ["ADO", "BOS", "DAR"].includes(texPrefix);
@@ -406,7 +407,7 @@ export class FabricLoader {
         });
     }
 
-    updateActiveMaterial() {
+    updateActiveMaterial(reloadTextures: boolean = true) {
         if (!this.currentModelScene) return;
         const m = this.materialManager;
         const targetMat = this.state.currentMaterialType === 'velvet' ? m.velvetMaterial : m.fabricMaterial;
@@ -434,6 +435,8 @@ export class FabricLoader {
             }
         });
 
-        this.updateFabricMaterial(this.state.currentTextureId);
+        if (reloadTextures) {
+            this.updateFabricMaterial(this.state.currentTextureId, this.state.currentBatch);
+        }
     }
 }
