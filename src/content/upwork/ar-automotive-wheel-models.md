@@ -224,12 +224,12 @@ date: 2026-12-31
       <p>Complex hard-surface mechanical geometry with brushed aluminum, chrome, and powder-coated industrial finishes.</p>
     </div>
   </a>
-  <a class="p-portfolio-card" href="/detail/Microphone/" target="_blank">
-    <img src="/assets/cover/Microphone.webp" alt="3D Microphone Modeled from Reference Photos" />
+  <a class="p-portfolio-card" href="/detail/MicConfigurator/" target="_blank">
+    <img src="/assets/cover/micConfig.jpg" alt="2D Pre-Rendered Microphone Configurator" />
     <div class="p-portfolio-body">
-      <span class="p-badge">Photo-to-3D Modeling &amp; Shading</span>
-      <h4>Studio Microphone Product Model</h4>
-      <p>Hard-surface product modeled directly from photo reference with realistic metallic grille and matte black body lookdev.</p>
+      <span class="p-badge p-badge--2d">2D Pre-Rendered Configurator</span>
+      <h4>Microphone Finish Configurator</h4>
+      <p>Hard-surface product modeled from photo reference with instant metallic grille and matte black colorway switching.</p>
     </div>
   </a>
   <a class="p-portfolio-card" href="/detail/jewelryConfigurator/" target="_blank">
