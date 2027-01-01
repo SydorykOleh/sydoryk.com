@@ -1,0 +1,31 @@
+FROM node:22-slim AS builder
+WORKDIR /app
+
+COPY package.json yarn.lock* ./
+RUN yarn install --frozen-lockfile --ignore-scripts || yarn install --ignore-scripts
+RUN npm install --no-save @astrojs/node@^9.4.2 marked@^15.0.7 sharp@^0.35.3
+
+COPY . .
+# Mount preview-only SSR routes exclusively inside the private preview container image
+RUN mkdir -p src/pages/preview && \
+    cp preview-src/pages/preview/\[jobId\].astro src/pages/preview/\[jobId\].astro && \
+    cp preview-src/pages/health.ts src/pages/health.ts
+
+RUN npx astro build --config astro.preview.config.mjs
+
+FROM node:22-slim AS runner
+WORKDIR /app
+ENV NODE_ENV=production
+ENV HOST=0.0.0.0
+ENV PORT=4321
+
+RUN groupadd --gid 10001 app && useradd --uid 10001 --gid 10001 --no-create-home app
+
+COPY --from=builder /app/dist ./dist
+COPY --from=builder /app/node_modules ./node_modules
+COPY --from=builder /app/package.json ./package.json
+
+USER 10001:10001
+EXPOSE 4321
+
+CMD ["node", "./dist/server/entry.mjs"]

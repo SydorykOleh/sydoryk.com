@@ -1,0 +1,145 @@
+---
+import { marked } from "marked";
+import ProposalLayout from "../../layouts/ProposalLayout.astro";
+
+export const prerender = false;
+
+Astro.response.headers.set("Cache-Control", "no-store, no-cache, must-revalidate");
+Astro.response.headers.set("X-Robots-Tag", "noindex, nofollow");
+Astro.response.headers.set(
+  "Content-Security-Policy",
+  "frame-ancestors 'self' https://hq.sydoryk.com http://localhost:4322 http://127.0.0.1:4322",
+);
+
+const rawId = Astro.params.jobId || "";
+let jobId = rawId;
+try {
+  jobId = decodeURIComponent(rawId);
+} catch {
+  jobId = rawId;
+}
+
+const hqBaseUrl = (process.env.HQ_WEB_URL || "http://hq-web.hq-web.svc.cluster.local:4321").replace(/\/+$/, "");
+const ingestToken = (process.env.JOBS_INGEST_TOKEN || "").trim();
+
+function parseFrontmatter(raw: string): {
+  title: string;
+  company: string;
+  role: string;
+  tag: string;
+  body: string;
+} {
+  const match = String(raw || "").match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/);
+  if (!match) {
+    return { title: "", company: "", role: "", tag: "Proposal", body: String(raw || "") };
+  }
+  const fm = match[1];
+  const pick = (key: string) => {
+    const m = fm.match(new RegExp(`^${key}:\\s*["']?(.+?)["']?\\s*$`, "m"));
+    return m ? m[1].trim() : "";
+  };
+  return {
+    title: pick("title"),
+    company: pick("company"),
+    role: pick("role"),
+    tag: pick("tag") || "Proposal",
+    body: match[2] || "",
+  };
+}
+
+let title = "Proposal Preview";
+let company = "Upwork Client";
+let role = "3D Visualization & Configurators";
+let tag = "Proposal";
+let slug = "";
+let bodyHtml = "";
+let errorMsg = "";
+
+try {
+  const headers: Record<string, string> = { Accept: "application/json" };
+  if (ingestToken) headers.Authorization = `Bearer ${ingestToken}`;
+  const res = await fetch(`${hqBaseUrl}/api/jobs/${encodeURIComponent(jobId)}`, { headers });
+  if (!res.ok) {
+    errorMsg = `Could not load job '${jobId}' from HQ (HTTP ${res.status}).`;
+  } else {
+    const payload = (await res.json()) as {
+      ok?: boolean;
+      job?: { title?: string; lane?: string };
+      proposal?: {
+        slug?: string;
+        title?: string;
+        company?: string;
+        role?: string;
+        markdownContent?: string;
+      } | null;
+    };
+    const job = payload.job;
+    const draft = payload.proposal;
+    if (!draft) {
+      title = job?.title || "No Proposal Draft Yet";
+      company = "Local Preview";
+      role = job?.lane || "Jobs Radar";
+      bodyHtml = `<p class="p-lead">No proposal draft exists yet for this job. Click <strong>Generate Draft</strong> in HQ Job Studio, then press <strong>F5</strong> here to view the live page.</p>`;
+    } else {
+      const parsed = parseFrontmatter(draft.markdownContent || "");
+      title = draft.title || parsed.title || job?.title || "Custom Proposal";
+      company = draft.company || parsed.company || "Upwork Client";
+      role = draft.role || parsed.role || job?.lane || "3D Specialist";
+      tag = parsed.tag || "Proposal";
+      slug = draft.slug || "";
+      marked.setOptions({ gfm: true, breaks: false });
+      bodyHtml = await marked.parse(parsed.body || "");
+    }
+  }
+} catch (err: unknown) {
+  errorMsg = err instanceof Error ? err.message : "Failed to fetch draft from HQ";
+}
+
+if (errorMsg) {
+  Astro.response.status = 502;
+  bodyHtml = `<p class="p-lead">${errorMsg}</p>`;
+}
+
+const targetUrl = slug ? `https://sydoryk.com/upwork/${slug}/` : "https://sydoryk.com/upwork/<slug>/";
+---
+
+<ProposalLayout
+  title={title}
+  company={company}
+  role={role}
+  description={`Private Live Preview — ${title}`}
+  tag={tag}
+>
+  <div class="hq-preview-ribbon" role="status">
+    <span><strong>PRIVATE LIVE PREVIEW</strong> · Real sydoryk.com layout · Press F5 after edits</span>
+    <span class="hq-preview-target">Target: {targetUrl}</span>
+  </div>
+  <Fragment set:html={bodyHtml} />
+</ProposalLayout>
+
+<style is:global>
+  .hq-preview-ribbon {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    margin: -0.75rem 0 1.75rem;
+    padding: 0.55rem 0.9rem;
+    border-radius: 10px;
+    border: 1px solid rgba(250, 189, 47, 0.32);
+    background: rgba(250, 189, 47, 0.08);
+    font-size: 0.78rem;
+    color: var(--color-300);
+  }
+  .hq-preview-ribbon strong {
+    color: #fabd2f;
+    letter-spacing: 0.04em;
+  }
+  .hq-preview-target {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.74rem;
+    color: var(--color-200);
+    word-break: break-all;
+  }
+</style>
