@@ -19,6 +19,7 @@ export const nav: Nav = {
 	avatar: '/assets/author.webp',
 	items: [
 		{ label: 'Portfolio', href: '/', target: '_self' }, // target is '_blank' to open a new link
+		{ label: 'Engineering', href: '/engineering', target: '_self' },
 		//{ label: 'Work', href: '/project', target: '_self' },
 		//{ label: 'Blog', href: '/blog', target: '_self' },
 		//{ label: 'Services', href: '/services', target: '_self' },
