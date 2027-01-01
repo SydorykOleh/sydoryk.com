@@ -9,15 +9,14 @@ interface Props {
 	company?: string | undefined;
 	role?: string | undefined;
 	tag?: string | undefined;
-	noindex?: boolean | undefined;
 }
 
-const { title, description, company, role, tag = "Proposal", noindex = true } = Astro.props;
+const { title, description, company, role, tag = "Proposal" } = Astro.props;
 ---
 
 <html lang="en" class="theme-dark">
 	<head>
-		<MainHead title={title} description={description} noindex={noindex} />
+		<MainHead title={title} description={description} noindex={true} />
 	</head>
 	<body class="_body proposal-page">
 		<div class="">

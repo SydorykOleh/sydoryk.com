@@ -3,7 +3,6 @@
 > Independent 3D Artist, CG Supervisor, and Technical Artist based in Poland (CET/CEST) with 9+ years of production experience across CGI films, photorealistic product visualization, procedural Houdini Solaris pipelines, Unreal Engine 5 cinematics, and real-time Three.js / WebGL2 3D product configurators.
 
 - **Website:** https://sydoryk.com/
-- **Engineering & DevOps Case Studies:** https://sydoryk.com/engineering/
 - **Full Technical Reference:** https://sydoryk.com/llms-full.txt
 - **Services & Pricing:** https://sydoryk.com/services/
 - **Resume / Experience:** https://sydoryk.com/resume/
@@ -19,16 +18,7 @@
 - **Houdini / Vellum / Marvelous Designer Cloth & Simulation:** Realistic Vellum cloth draping, fabric reveal/transition FX, and mesh cleanup, procedural weave shading, lighting, and rendering of supplied Marvelous Designer garment assets.
 - **Unreal Engine 5 Cinematics & Lookdev:** Movie Render Queue (MRQ) pipelines, custom master materials, volumetric lighting, Niagara FX transitions, PCG environments, and multi-projection curved-screen R&D.
 - **CAD-to-3D & Technical Animation:** Engineering STEP / SolidWorks conversion via MoI3D and Houdini into clean polygonal meshes, PBR lookdev, studio stills, and wireframe/technical animations.
-- **Full-Stack, DevOps & Agentic Engineering (Gemini & Claude Code):** TypeScript, React 19, Astro 5, Node.js, Fastify, Drizzle ORM, Python ETL & queue workers, PostgreSQL 17, Docker, Kubernetes (k3s), FluxCD GitOps, SOPS/age, GitHub Actions CI/CD, OAuth 2.1 MCP integrations, and spec-driven Gemini & Claude Code multi-agent workflows.
 - **3D Visual QA & Multimodal AI Evaluation:** Structured multimodal AI audio/video and 3D quality evaluation, lighting/material/spatial coherence review, and technical asset QA.
-
-## Verified Engineering & DevOps Case Studies (NDA-Safe Private Production Systems)
-
-- [Engineering Case Studies Index](https://sydoryk.com/engineering/): Full-Stack, DevOps, Python ETL, Three.js WebGPU, and Gemini/Claude Code multi-agent production architectures.
-- [B2B 2D/3D Packaging Proofing & Vector-PDF Platform](https://sydoryk.com/engineering/packaging-proof-platform/): TypeScript monorepo, Fastify + Drizzle ORM + PostgreSQL 17 immutability triggers, hardened Python SKIP LOCKED worker, Three.js + 2D Canvas, 100% pure-vector PDF output, k3s/FluxCD GitOps, and autonomous issue-to-PR runner.
-- [Multi-Agent Automation Hub, MCP Pipeline & GitOps Platform](https://sydoryk.com/engineering/multi-agent-gitops-hub/): Astro 5 + TypeScript + PostgreSQL 17 hub with rate-limited OAuth 2.1 MCP ingestion, 24h raw-payload TTL compliance, tiered Gemini evaluation & drafting with deterministic guardrails, isolated SSR preview pod, and FluxCD + SOPS/age immutable SHA promotions.
-- [Corporate & Financial Data Intelligence Platform](https://sydoryk.com/engineering/corporate-data-platform/): Python ETL & XML/RDF pipelines, Cloudflare R2 Bronze -> PostgreSQL 17 Silver/Gold temporal schemas, Zero-PII ingestion filtering, bilingual Astro SSR, and ADR/Decision-Gate agentic development.
-- [Modular 3D WebGPU & Path-Traced Configurator Engine](https://sydoryk.com/engineering/3d-configurator-engine/): Clean-room React 19, TypeScript, Vite 6, and Three.js WebGL2/WebGPU monorepo with BVH GPU path tracing, AI denoising support, and multi-layer PBR controls.
 
 ## Verified Portfolio Links
 
