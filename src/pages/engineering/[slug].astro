@@ -37,15 +37,31 @@ const otherStudies = ENGINEERING_CASE_STUDIES.filter((item) => item.slug !== stu
 	</div>
 
 	<div class="eng-hero-card">
-		<a href={study.cardImage} target="_blank" rel="noopener" title="Open full-resolution architecture card">
-			<img src={study.cardImage} alt={`${study.title} system architecture`} />
+		<a href={study.cardImage} target="_blank" rel="noopener" title="Open full-resolution production UI screenshot">
+			<img src={study.cardImage} alt={`${study.title} production interface`} />
 		</a>
+		<div class="eng-caption-row">
+			<span>Sanitized live application interface (click to view full resolution)</span>
+		</div>
 		<div class="eng-stack-row">
 			{study.stack.map((tech) => (
 				<span class="eng-stack-pill">{tech}</span>
 			))}
 		</div>
 	</div>
+
+	{study.secondaryImage && (
+		<div class="eng-hero-card">
+			<a href={study.secondaryImage} target="_blank" rel="noopener" title="Open full-resolution viewport render">
+				<img src={study.secondaryImage} alt={`${study.title} secondary showcase`} loading="lazy" />
+			</a>
+			{study.secondaryCaption && (
+				<div class="eng-caption-row">
+					<span>{study.secondaryCaption}</span>
+				</div>
+			)}
+		</div>
+	)}
 
 	<div class="p-section-head">
 		<h2>Problem &amp; Engineering Context</h2>
@@ -55,7 +71,13 @@ const otherStudies = ENGINEERING_CASE_STUDIES.filter((item) => item.slug !== stu
 
 	<div class="p-section-head">
 		<h2>System Architecture Breakdown</h2>
-		<span class="p-kicker">4 Core Layers</span>
+		<span class="p-kicker">Schematic + 4 Layers</span>
+	</div>
+
+	<div class="eng-schematic-card">
+		<a href={study.diagramImage} target="_blank" rel="noopener" title="Open full-resolution architecture schematic">
+			<img src={study.diagramImage} alt={`${study.title} system architecture schematic`} loading="lazy" />
+		</a>
 	</div>
 
 	<div class="p-grid-2">
@@ -128,6 +150,25 @@ const otherStudies = ENGINEERING_CASE_STUDIES.filter((item) => item.slug !== stu
 		border-radius: 10px;
 		border: 1px solid rgba(255, 255, 255, 0.08);
 	}
+	.eng-caption-row {
+		margin-top: 0.65rem;
+		font-size: 0.82rem;
+		color: var(--color-400, #9a9a9a);
+	}
+	.eng-schematic-card {
+		background: #fafaf9;
+		border: 1px solid rgba(255, 255, 255, 0.14);
+		border-radius: 14px;
+		padding: 0.5rem;
+		margin-top: 1rem;
+		overflow: hidden;
+	}
+	.eng-schematic-card img {
+		width: 100%;
+		height: auto;
+		display: block;
+		border-radius: 8px;
+	}
 	.eng-stack-row {
 		display: flex;
 		flex-wrap: wrap;
@@ -176,8 +217,9 @@ const otherStudies = ENGINEERING_CASE_STUDIES.filter((item) => item.slug !== stu
 	}
 	.eng-mini-card img {
 		width: 100%;
-		aspect-ratio: 4 / 3;
+		aspect-ratio: 16 / 10;
 		object-fit: cover;
+		object-position: top center;
 		display: block;
 		border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 	}

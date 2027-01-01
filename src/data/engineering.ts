@@ -20,6 +20,9 @@ export interface EngineeringCaseStudy {
 	description: string;
 	lead: string;
 	cardImage: string;
+	diagramImage: string;
+	secondaryImage?: string;
+	secondaryCaption?: string;
 	stack: string[];
 	metrics: EngineeringMetric[];
 	problem: string;
@@ -40,6 +43,7 @@ export const ENGINEERING_CASE_STUDIES: EngineeringCaseStudy[] = [
 			'TypeScript monorepo, Fastify + Drizzle ORM + PostgreSQL 17, hardened Python SKIP LOCKED worker, synchronized Three.js + 2D Canvas configurator, and 100% pure-vector PDF output deployed via FluxCD.',
 		lead: 'A full-stack B2B web platform enabling internal staff and end-clients to configure packaging artwork in synchronized 2D/3D views, run automated print-preflight rules, lock versioned proof approvals, and export 100% pure-vector production PDFs.',
 		cardImage: '/assets/engineering/packaging-proof-platform.png',
+		diagramImage: '/assets/engineering/packaging-proof-platform-diagram.png',
 		stack: [
 			'TypeScript',
 			'Fastify',
@@ -104,6 +108,7 @@ export const ENGINEERING_CASE_STUDIES: EngineeringCaseStudy[] = [
 			'Always-on Astro 5 + TypeScript + PostgreSQL 17 hub combining rate-limited OAuth 2.1 MCP ingestion, tiered Gemini AI evaluation and drafting with guardrails, isolated SSR preview container, and FluxCD + SOPS/age GitOps.',
 		lead: 'An always-on, compliance-safe operations studio that ingests live data through official OAuth 2.1 MCP APIs, orchestrates tiered Gemini AI workflows with deterministic guardrails, renders isolated live SSR previews, and ships via immutable SHA GitOps.',
 		cardImage: '/assets/engineering/multi-agent-gitops-hub.png',
+		diagramImage: '/assets/engineering/multi-agent-gitops-hub-diagram.png',
 		stack: [
 			'TypeScript',
 			'Astro 5',
@@ -168,6 +173,7 @@ export const ENGINEERING_CASE_STUDIES: EngineeringCaseStudy[] = [
 			'Python ETL & XML/RDF ingestion pipelines, Cloudflare R2 Bronze to PostgreSQL 17 Silver/Gold temporal schemas, automated Zero-PII ingestion boundary, bilingual Astro SSR frontend, and ADR-driven agentic engineering.',
 		lead: 'A multi-country-ready corporate, financial, and public-grant intelligence platform combining automated Python open-data pipelines, temporal PostgreSQL 17 modeling, strict privacy-by-design ingestion filtering, and a fast bilingual web interface.',
 		cardImage: '/assets/engineering/corporate-data-platform.png',
+		diagramImage: '/assets/engineering/corporate-data-platform-diagram.png',
 		stack: [
 			'Python',
 			'XML / RDF ETL',
@@ -175,14 +181,15 @@ export const ENGINEERING_CASE_STUDIES: EngineeringCaseStudy[] = [
 			'Cloudflare R2',
 			'TypeScript',
 			'Astro SSR',
+			'ECharts & MapLibre',
 			'Kubernetes (k3s)',
 			'ADRs & Spec-Driven AI',
 		],
 		metrics: [
+			{ label: 'Indexed Entities', value: '448,827', sub: 'Legal corporate entities · 27,454 EU grants' },
 			{ label: 'Data Pipeline', value: 'Bronze / Silver / Gold', sub: 'Immutable R2 snapshots -> temporal Postgres 17' },
 			{ label: 'Privacy Guard', value: 'Zero-PII Boundary', sub: 'Rejects natural-person records at ingestion' },
-			{ label: 'Web Platform', value: 'Bilingual SSR', sub: 'EN/PL UI · English URLs · programmatic SEO' },
-			{ label: 'Engineering Model', value: 'ADR + Decision Gate', sub: 'Spec-first AI development with Git worktrees' },
+			{ label: 'Engineering Model', value: 'ADR + Decision Gate', sub: 'Bilingual EN/PL SSR · spec-first AI workflow' },
 		],
 		problem:
 			'Public corporate registries and financial filings arrive in fragmented government APIs and verbose XML/RDF dumps while carrying strict European privacy boundaries. Building a maintainable data product requires clean lineage, temporal versioning, and non-negotiable compliance filtering before data ever hits the application database.',
@@ -228,6 +235,9 @@ export const ENGINEERING_CASE_STUDIES: EngineeringCaseStudy[] = [
 			'Clean-room React 19, TypeScript, Vite 6, and Three.js monorepo separating a shared WebGPU/WebGL2 + GPU path-tracing engine and adaptive UI kit from domain-specific 3D configurator apps.',
 		lead: 'A reusable, clean-room 3D product configurator monorepo built to deliver studio-grade real-time PBR rendering and BVH-accelerated GPU path tracing across multiple product verticals without duplicating graphics engine or UI code.',
 		cardImage: '/assets/engineering/3d-configurator-engine.png',
+		diagramImage: '/assets/engineering/3d-configurator-engine-diagram.png',
+		secondaryImage: '/assets/engineering/3d-configurator-firepit.png',
+		secondaryCaption: 'Second vertical on the same @studio/engine core: procedural volumetric TSL fire, brushed metal SSR, and real-time dusk lookdev.',
 		stack: [
 			'React 19',
 			'TypeScript',
