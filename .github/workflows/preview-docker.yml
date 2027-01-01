@@ -49,12 +49,15 @@ jobs:
           cache-to: type=gha,mode=max
 
       - name: Promote immutable tag to homelab (when HOMELAB_GITOPS_TOKEN is set)
-        if: ${{ secrets.HOMELAB_GITOPS_TOKEN != '' }}
         env:
           GH_TOKEN: ${{ secrets.HOMELAB_GITOPS_TOKEN }}
           NEW_TAG: sha-${{ github.sha }}
         run: |
           set -euo pipefail
+          if [ -z "${GH_TOKEN:-}" ]; then
+            echo "HOMELAB_GITOPS_TOKEN not set; skipping automatic homelab PR promotion."
+            exit 0
+          fi
           git clone --depth 1 "https://x-access-token:${GH_TOKEN}@github.com/SydorykOleh/homelab.git" /tmp/homelab
           cd /tmp/homelab
           git config user.name "github-actions[bot]"
