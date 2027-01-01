@@ -3,7 +3,7 @@ WORKDIR /app
 
 COPY package.json yarn.lock* ./
 RUN yarn install --frozen-lockfile --ignore-scripts || yarn install --ignore-scripts
-RUN npm install --no-save @astrojs/node@^9.4.2 marked@^15.0.7 sharp@^0.35.3
+RUN npm install --no-save --legacy-peer-deps @astrojs/node@9.2.2 marked@^15.0.7 sharp@^0.35.3
 
 COPY . .
 # Mount preview-only SSR routes exclusively inside the private preview container image
