@@ -13,16 +13,6 @@ const blogCollection =  defineCollection({
 		}),
 });
 
-const coverletterCollection = defineCollection({
-		type: 'content',
-		schema: z.object({
-			title: z.string(),
-			company: z.string().optional(),
-			role: z.string().optional(),
-			date: z.coerce.date().optional(),
-		}),
-});
-
 const upworkCollection = defineCollection({
 		type: 'content',
 		schema: z.object({
@@ -71,7 +61,6 @@ const experienceCollection = defineCollection({
 
 export const collections = {
 	'blog': blogCollection,
-	'coverletter': coverletterCollection,
 	'upwork': upworkCollection,
 	'apply': applyCollection,
 	'projects': projectsCollection,
