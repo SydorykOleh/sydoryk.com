@@ -33,6 +33,19 @@ const upworkCollection = defineCollection({
 		}),
 });
 
+const applyCollection = defineCollection({
+		type: 'content',
+		schema: z.object({
+			title: z.string(),
+			company: z.string().optional(),
+			role: z.string().optional(),
+			location: z.string().optional(),
+			track: z.string().optional(),
+			resumePdfUrl: z.string().optional(),
+			date: z.coerce.date().optional(),
+		}),
+});
+
 const projectsCollection = defineCollection({
 	type: 'content',
 	schema: z.object({
@@ -60,6 +73,7 @@ export const collections = {
 	'blog': blogCollection,
 	'coverletter': coverletterCollection,
 	'upwork': upworkCollection,
+	'apply': applyCollection,
 	'projects': projectsCollection,
 	'experience': experienceCollection,
 };

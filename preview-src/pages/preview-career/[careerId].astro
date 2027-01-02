@@ -1,0 +1,126 @@
+---
+import { marked } from "marked";
+import ApplyLayout from "../../layouts/ApplyLayout.astro";
+
+export const prerender = false;
+
+Astro.response.headers.set("Cache-Control", "no-store, no-cache, must-revalidate");
+Astro.response.headers.set("X-Robots-Tag", "noindex, nofollow");
+Astro.response.headers.set(
+  "Content-Security-Policy",
+  "frame-ancestors 'self' https://hq.sydoryk.com http://localhost:4322 http://127.0.0.1:4322",
+);
+
+const rawId = Astro.params.careerId || "";
+let careerId = rawId;
+try {
+  careerId = decodeURIComponent(rawId);
+} catch {
+  careerId = rawId;
+}
+
+const hqBaseUrl = (process.env.HQ_WEB_URL || "http://hq-web.hq-web.svc.cluster.local:4321").replace(/\/+$/, "");
+const hqPublicUrl = (process.env.HQ_PUBLIC_URL || "https://hq.sydoryk.com").replace(/\/+$/, "");
+const ingestToken = (process.env.JOBS_INGEST_TOKEN || "").trim();
+
+function stripFrontmatter(raw: string): string {
+  return String(raw || "").replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, "");
+}
+
+let title = "Career Brief Preview";
+let company = "Hiring Team";
+let role = "Senior Engineer / Technical Artist";
+let location = "Kraków / Remote EU";
+let track = "";
+let slug = "";
+let bodyHtml = "";
+let errorMsg = "";
+
+try {
+  const headers: Record<string, string> = { Accept: "application/json" };
+  if (ingestToken) headers.Authorization = `Bearer ${ingestToken}`;
+  const res = await fetch(`${hqBaseUrl}/api/careers/${encodeURIComponent(careerId)}`, { headers });
+  if (!res.ok) {
+    errorMsg = `Could not load career '${careerId}' from HQ (HTTP ${res.status}).`;
+  } else {
+    const payload = (await res.json()) as {
+      ok?: boolean;
+      career?: { title?: string; company?: string; locationRaw?: string; track?: string };
+      draft?: {
+        slug?: string;
+        title?: string;
+        company?: string;
+        role?: string;
+        markdownContent?: string;
+      } | null;
+    };
+    const career = payload.career;
+    const draft = payload.draft;
+    title = draft?.title || career?.title || "Career Application Brief";
+    company = draft?.company || career?.company || "Hiring Team";
+    role = draft?.role || career?.title || "Senior Engineer / Technical Artist";
+    location = career?.locationRaw || "Kraków / Remote EU";
+    track = career?.track || "";
+    slug = draft?.slug || "";
+    if (!draft) {
+      bodyHtml = `<p class="p-lead">No career application kit generated yet. Click <strong>Generate AI Kit</strong> in HQ Career Studio, then press <strong>F5</strong>.</p>`;
+    } else {
+      marked.setOptions({ gfm: true, breaks: false });
+      bodyHtml = await marked.parse(stripFrontmatter(draft.markdownContent || ""));
+    }
+  }
+} catch (err: unknown) {
+  errorMsg = err instanceof Error ? err.message : "Failed to fetch career draft from HQ";
+}
+
+if (errorMsg) {
+  Astro.response.status = 502;
+  bodyHtml = `<p class="p-lead">${errorMsg}</p>`;
+}
+
+const targetUrl = slug ? `https://sydoryk.com/apply/${slug}/` : "https://sydoryk.com/apply/<slug>/";
+const resumePdfUrl = `${hqPublicUrl}/api/careers/${encodeURIComponent(careerId)}/pdf?mode=resume`;
+---
+
+<ApplyLayout
+  title={title}
+  company={company}
+  role={role}
+  location={location}
+  track={track}
+  resumePdfUrl={resumePdfUrl}
+  description={`Private Live Preview — ${title}`}
+>
+  <div class="hq-preview-ribbon" role="status">
+    <span><strong>PRIVATE LIVE PREVIEW</strong> · Real sydoryk.com ApplyLayout · Press F5 after edits</span>
+    <span class="hq-preview-target">Target: {targetUrl}</span>
+  </div>
+  <Fragment set:html={bodyHtml} />
+</ApplyLayout>
+
+<style is:global>
+  .hq-preview-ribbon {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    margin: -0.75rem 0 1.25rem;
+    padding: 0.55rem 0.9rem;
+    border-radius: 10px;
+    border: 1px solid rgba(73, 154, 213, 0.35);
+    background: rgba(73, 154, 213, 0.08);
+    font-size: 0.78rem;
+    color: var(--color-300);
+  }
+  .hq-preview-ribbon strong {
+    color: #7cc2f4;
+    letter-spacing: 0.04em;
+  }
+  .hq-preview-target {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.74rem;
+    color: var(--color-200);
+    word-break: break-all;
+  }
+</style>

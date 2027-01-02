@@ -1,0 +1,74 @@
+---
+import ProposalLayout from "./ProposalLayout.astro";
+
+interface Props {
+	title?: string | undefined;
+	description?: string | undefined;
+	company?: string | undefined;
+	role?: string | undefined;
+	location?: string | undefined;
+	track?: string | undefined;
+	resumePdfUrl?: string | undefined;
+	tag?: string | undefined;
+}
+
+const {
+	title,
+	description,
+	company,
+	role,
+	location,
+	track,
+	resumePdfUrl,
+	tag = "Candidate Brief",
+} = Astro.props;
+---
+
+<ProposalLayout
+	title={title}
+	description={description}
+	company={company}
+	role={[role, location].filter(Boolean).join(" · ") || undefined}
+	tag={track ? `${tag} · ${track}` : tag}
+>
+	{resumePdfUrl && (
+		<div class="apply-cta-bar">
+			<a class="apply-cta-btn" href={resumePdfUrl} target="_blank" rel="noreferrer">
+				↓ Download ATS Resume PDF
+			</a>
+			<span class="apply-cta-note">Private candidate brief (noindex) · Kraków, Poland (CET) · B2B EU / UoP</span>
+		</div>
+	)}
+	<slot />
+</ProposalLayout>
+
+<style is:global>
+	.apply-cta-bar {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem 1rem;
+		margin: 0 0 1.75rem;
+		padding: 0.85rem 1.1rem;
+		border-radius: 12px;
+		border: 1px solid rgba(73, 154, 213, 0.28);
+		background: rgba(73, 154, 213, 0.08);
+	}
+	.apply-cta-btn {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.4rem;
+		padding: 0.5rem 1rem;
+		border-radius: 8px;
+		background: var(--color-blue, #499ad5);
+		color: #0b1116 !important;
+		font-size: 0.85rem;
+		font-weight: 700;
+		text-decoration: none !important;
+	}
+	.apply-cta-note {
+		font-size: 0.78rem;
+		color: var(--color-300, #d6d5d4);
+	}
+</style>

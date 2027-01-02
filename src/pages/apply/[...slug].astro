@@ -1,0 +1,35 @@
+---
+import { type CollectionEntry, getCollection } from 'astro:content';
+import ApplyLayout from '../../layouts/ApplyLayout.astro';
+
+interface Props {
+	entry: CollectionEntry<'apply'>;
+}
+
+export async function getStaticPaths() {
+	try {
+		const entries = await getCollection('apply');
+		return entries.map((entry) => ({
+			params: { slug: entry.slug },
+			props: { entry },
+		}));
+	} catch {
+		return [];
+	}
+}
+
+const { entry } = Astro.props;
+const { Content } = await entry.render();
+---
+
+<ApplyLayout
+	title={entry.data.title}
+	company={entry.data.company}
+	role={entry.data.role}
+	location={entry.data.location}
+	track={entry.data.track}
+	resumePdfUrl={entry.data.resumePdfUrl}
+	description={`Candidate Application Brief for ${entry.data.company || entry.data.title}`}
+>
+	<Content />
+</ApplyLayout>
